@@ -1,0 +1,11 @@
+fdc8b074db390fccb6eb4a3604ae7231f219aa669a2652e0f20e16ba513d5741  vendor/db/argon2_cffi-25.1.0-py3-none-any.whl
+2d475baecbcb506e40ab1cb05a84c9cc913a8950061a4045fd0ec0eb54aa7fa2  vendor/db/argon2_cffi_bindings-26.2.0-cp310-abi3-manylinux_2_26_x86_64.manylinux_2_28_x86_64.whl
+7422df25243767b9877031a2248cb14d09ddac9beee846f4cef3d5c9191d488f  vendor/db/certifi-2026.11.20-py3-none-any.whl
+c1453022f490d2459a11819d83ad1d586e9ff65a12ac3e705ffebd46d3685dcf  vendor/db/cffi-2.1.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl
+f23a6edbff8d0bc4b5c1a61b2628a01c5a3342aefc613ff9c276012e6321108f  vendor/db/minio-7.2.18-py3-none-any.whl
+01a8dadccdaac2123c916208c96e06631641c0566b22005493f09663c7a8d3b6  vendor/db/psycopg-3.2.9-py3-none-any.whl
+76eddaf7fef1d0994e3d536ad48aa75034663d3a07f6f7e3e601105ae73aeff6  vendor/db/psycopg_binary-3.2.9-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl
+a076f3f489b39b43ed13563a1dafe42447445bec2e294154ec5c57fcdda4c85e  vendor/db/pycparser-3.12-py3-none-any.whl
+5e9e11bd78cd597c1b1c77097f5538c769de9fe3197619a83d089042359ba7d4  vendor/db/pycryptodome-4.8.0-cp39-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl
+481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8  vendor/db/typing_extensions-4.16.0-py3-none-any.whl
+12e17a1ecf5a4b92c85b50e43c624b039033bf0ffadb98f77cd8e53fa57b0435  vendor/db/urllib3-2.8.1-py3-none-any.whl

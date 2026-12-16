@@ -1,0 +1,62 @@
+#!/usr/bin/env python3
+"""Submit to the persistent stack and publish successful results atomically."""
+import argparse
+import json
+import os
+import shutil
+import sys
+import tempfile
+import time
+from pathlib import Path
+from urllib import request, error
+from urllib.parse import quote
+
+cli = argparse.ArgumentParser()
+cli.add_argument("--geometry", action="store_true")
+cli.add_argument("source", type=Path)
+cli.add_argument("output", type=Path)
+args = cli.parse_args()
+fmt = args.source.suffix.lower().lstrip(".")
+if fmt not in {"dwg", "dxf"} or args.output.suffix != ".json":
+    cli.error("expected input.dwg or input.dxf and output.json")
+target = "geometry" if args.geometry else "parser"
+base = "http://127.0.0.1:" + os.getenv("CAD_PORT", "8731") + "/jobs/"
+client = request.build_opener(request.ProxyHandler({}))
+
+
+def run():
+    size = args.source.stat().st_size
+    if not 0 < size <= 64 * 1024**2:
+        cli.error("expected 1 byte to 64 MiB")
+    with args.source.open("rb") as f:
+        req = request.Request(base + fmt + "/" + target, data=f, headers={
+            "Content-Type": "application/octet-stream", "Content-Length": str(size), "X-Filename": quote(args.source.name)})
+        with client.open(req, timeout=60) as res:
+            url = base + json.load(res)["id"]
+    print("Job", url, file=sys.stderr)
+    deadline = time.monotonic() + 600
+    while True:
+        with client.open(url, timeout=10) as res:
+            job = json.load(res)
+        if job["state"] == "complete":
+            break
+        if job["state"] == "failed":
+            sys.exit(job["error"])
+        if time.monotonic() > deadline:
+            sys.exit("Job still pending. Check the job URL for updates.")
+        time.sleep(.3)
+    with tempfile.TemporaryDirectory(dir=args.output.parent) as folder:
+        tmp = Path(folder) / "result"
+        with client.open(url + "/result", timeout=60) as res, tmp.open("wb") as dst:
+            shutil.copyfileobj(res, dst)
+            if dst.tell() != int(res.headers["Content-Length"]):
+                sys.exit("Incomplete response")
+        tmp.replace(args.output)
+
+
+try:
+    run()
+except error.URLError as exc:
+    sys.exit(f"CAD API error: {exc}. Check docker compose ps.")
+except OSError as exc:
+    sys.exit(str(exc))

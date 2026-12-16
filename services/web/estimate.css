@@ -1,0 +1,213 @@
+.technical {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  gap: 10px;
+}
+.technical > button,
+.more,
+.billTop button {
+  color: #087665;
+  font-weight: 600;
+  padding: 10px;
+}
+.summary {
+  background: #e8f6f0;
+  padding: 16px 12px;
+  border-radius: 10px;
+  display: grid;
+  gap: 5px;
+  margin: 4px 0 12px;
+  color: #145c4e;
+}
+.summary strong {
+  font-size: 17px;
+}
+.summary span {
+  font-size: 12px;
+}
+.estimate .primary,
+.estimate .more {
+  width: 100%;
+}
+.estimate h3 {
+  font-size: 14px;
+  margin: 15px 0 4px;
+}
+.estimate p {
+  margin: 0 0 8px;
+  padding: 0;
+  line-height: 1.9;
+}
+.measure {
+  display: grid;
+  grid-template-columns: 1fr auto 14px;
+  width: 100%;
+  text-align: start;
+  border-bottom: 1px solid #e7eeeb;
+  padding: 10px 0;
+  font-size: 12px;
+  gap: 6px;
+}
+.measure:hover {
+  background: #eef8f3;
+}
+.measure span {
+  display: grid;
+  overflow-wrap: anywhere;
+  color: #627670;
+}
+.measure b {
+  font-size: 13px;
+  color: #243a34;
+}
+.measure strong {
+  color: #076655;
+}
+.billShade {
+  z-index: 10;
+}
+.bill {
+  width: min(1120px, 96vw);
+  height: min(780px, 94dvh);
+  box-shadow: 0 16px 70px #103a3538;
+}
+.bill header b {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.billGrid {
+  display: grid;
+  grid-template-columns: 285px minmax(0, 1fr);
+  min-height: 0;
+  flex: 1;
+}
+.choices,
+.billMain {
+  overflow: auto;
+  padding: 12px 20px;
+}
+.choices {
+  background: #f7faf9;
+  border-inline-end: 1px solid #e3ebe8;
+}
+.bill input,
+.bill select {
+  font: inherit;
+  border: 1px solid #d6e2de;
+  min-width: 0;
+  border-radius: 7px;
+  width: 100%;
+  padding: 9px 7px;
+  color: #1c302e;
+  background: white;
+}
+.bill input:focus {
+  outline: 2px solid #2f9283;
+}
+.choices input {
+  margin: 9px 0 12px;
+}
+.billTop,
+.billBottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.billTop h3,
+.choices h3 {
+  margin: 5px 0;
+}
+.billRow {
+  display: grid;
+  grid-template-columns: 1.45fr 0.72fr 1fr 1fr 26px;
+  gap: 10px;
+  align-items: center;
+  border-top: 1px solid #e0eae6;
+  padding: 18px 0;
+}
+.billRow label {
+  font-size: 12px;
+  color: #526961;
+  min-width: 0;
+}
+.billRow input,
+.billRow select {
+  display: block;
+  margin-top: 6px;
+  font-size: 14px;
+}
+.billRow small {
+  grid-column: span 3;
+  overflow-wrap: anywhere;
+}
+.billRow strong {
+  grid-column: span 2;
+  text-align: end;
+  color: #146856;
+}
+.billRow button {
+  margin-top: 20px;
+}
+.billRow button svg {
+  color: #b26755;
+}
+.billBottom {
+  border-top: 1px solid #dee8e4;
+  padding: 18px 22px;
+}
+.billBottom .primary {
+  width: auto;
+  white-space: nowrap;
+}
+.billBottom small {
+  margin-top: 6px;
+}
+.empty {
+  margin: 32px 0;
+  background: #f6faf8;
+  border: 1px dashed #b6cdc4;
+  padding: 28px;
+  border-radius: 12px;
+  line-height: 2.1;
+  text-align: center;
+  color: #516d65;
+}
+.estimate [role="alert"] {
+  color: #ad4334;
+}
+@media (max-width: 800px) {
+  .billGrid {
+    display: block;
+    overflow: auto;
+  }
+  .choices {
+    max-height: 220px;
+  }
+  .billRow {
+    grid-template-columns: 1fr 1fr;
+  }
+  .billRow small,
+  .billRow strong {
+    grid-column: span 2;
+  }
+  .billRow button {
+    margin: 0;
+    justify-content: start;
+  }
+  .billBottom {
+    padding: 12px;
+    font-size: 12px;
+  }
+  .technical {
+    order: -1;
+  }
+  .billMain {
+    overflow: visible;
+  }
+  .billBottom .primary {
+    padding: 9px;
+  }
+}

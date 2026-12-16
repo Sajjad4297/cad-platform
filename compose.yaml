@@ -1,0 +1,116 @@
+name: cad-platform
+x-base: &base
+  init: true
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  tmpfs: ["/tmp:size=384m,mode=1777"]
+  networks: [backend]
+  depends_on:
+    postgres: {condition: service_healthy}
+    minio: {condition: service_started}
+  mem_limit: 1536m
+  pids_limit: 64
+  cpus: 2
+  environment:
+    HOME: /tmp
+    CAD_PASSWORD: ${CAD_PASSWORD:?Run ./prepare}
+    S3_USER: cadstore
+    S3_PASSWORD: ${S3_PASSWORD:?Run ./prepare}
+    OPENBLAS_NUM_THREADS: "1"
+x-worker: &worker
+  <<: *base
+  healthcheck:
+    test: ["CMD", "python", "worker.py", "health"]
+    interval: 15s
+    start_period: 5s
+    start_interval: 2s
+    timeout: 5s
+services:
+  vision:
+    profiles: [vision]
+    build: {context: ., dockerfile: services/vision/Dockerfile}
+    network_mode: none
+    user: "${VISION_UID:-1000}:${VISION_GID:-1000}"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    cpus: 2
+    mem_limit: 1350m
+    pids_limit: 64
+    tmpfs: ["/tmp:size=64m,mode=1777"]
+    volumes:
+      - ./vendor/vision/best.safetensors:/model.safetensors:ro
+      - ./runs/vision/parsed.json:/parsed.json:ro
+      - ./runs/vision/recognition.json:/recognition.json:ro
+      - ./runs/vision/output:/output
+  frontend:
+    build: ./services/web
+    restart: unless-stopped
+    depends_on:
+      api: {condition: service_healthy}
+    ports: ["127.0.0.1:${CAD_PORT:-8731}:8080"]
+    read_only: true
+    tmpfs: ["/tmp:size=128m,mode=1777"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/"]
+      interval: 15s
+      start_period: 5s
+      start_interval: 2s
+      timeout: 5s
+  api:
+    networks: [default, backend]
+    <<: *base
+    build: {context: ., target: api}
+    ports: ["127.0.0.1:${CAD_API_PORT:-8732}:8080"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/health', timeout=3)"]
+      interval: 15s
+      start_period: 5s
+      start_interval: 2s
+      timeout: 5s
+  parser:
+    <<: *worker
+    build: {context: ., target: parser}
+  geometry:
+    <<: *worker
+    build: {context: ., target: geometry}
+  recognition:
+    <<: *worker
+    build: {context: ., target: recognition}
+  postgres:
+    image: postgis/postgis:17-3.5
+    restart: unless-stopped
+    networks: [backend]
+    environment:
+      POSTGRES_DB: drawings
+      POSTGRES_PASSWORD: ${PG_ADMIN:?Run ./prepare}
+      CAD_PASSWORD: ${CAD_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infra/init.sh:/docker-entrypoint-initdb.d/99-cad.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -h 127.0.0.1 -U postgres -d drawings"]
+      interval: 4s
+      retries: 15
+      timeout: 4s
+  minio:
+    image: pgsty/minio@sha256:b6bfe7239bfc83fb90d31612d9704d86039dd714f7904b3f1ad68f211e602372
+    command: ["minio","server","/data"]
+    restart: unless-stopped
+    networks: [backend]
+    environment:
+      MINIO_ROOT_USER: cadstore
+      MINIO_ROOT_PASSWORD: ${S3_PASSWORD}
+      MINIO_BROWSER: "off"
+    volumes: ["objects:/data"]
+networks:
+  backend:
+    internal: true
+volumes:
+  pgdata:
+  objects:
+

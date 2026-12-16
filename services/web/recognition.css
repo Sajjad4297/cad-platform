@@ -1,0 +1,286 @@
+.phase,
+.regionName {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.phase {
+  background: #ecf8f4;
+  border-bottom: 1px solid #d2e8e0;
+  padding: 10px 15px;
+}
+.phase button {
+  color: #066855;
+  font-weight: 700;
+  font-size: 13px;
+}
+.phaseMask {
+  z-index: 12;
+}
+.review {
+  width: min(96vw, 1400px);
+  height: min(94dvh, 890px);
+}
+.review header a {
+  margin-inline-start: auto;
+}
+.reviewGrid {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr) 270px;
+  flex: 1;
+  min-height: 0;
+}
+.viewList,
+.calibrate {
+  overflow: auto;
+  padding: 18px;
+}
+.viewList {
+  border-inline-end: 1px solid #dae6e2;
+}
+.viewList button {
+  width: 100%;
+  display: grid;
+  justify-content: stretch;
+  text-align: start;
+  font-size: 13px;
+  gap: 4px;
+  padding: 10px;
+  margin-top: 6px;
+  border-radius: 9px;
+}
+.viewList button bdi {
+  font-size: 11px;
+  color: #57746c;
+  overflow-wrap: anywhere;
+}
+.viewList button:hover,
+.viewList .picked {
+  background: #e0f4ee;
+  color: #066755;
+}
+.regionView {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  padding: 16px;
+  gap: 12px;
+  background: #f5f8f7;
+}
+.regionName bdi {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.crop {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+}
+.crop svg {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+}
+.markers {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  max-height: 86px;
+  overflow: auto;
+}
+.markers bdi {
+  font-size: 12px;
+  border-radius: 5px;
+  background: #e3ece9;
+  padding: 3px 7px;
+}
+.calibrate {
+  border-inline-start: 1px solid #dae6e2;
+  font-size: 13px;
+}
+.calibrate label,
+.calibrate small,
+.calibrate input,
+.calibrate select {
+  display: block;
+  margin: 10px 0 5px;
+}
+.calibrate input,
+.calibrate select {
+  width: 100%;
+  margin: 4px 0 0;
+  border-radius: 7px;
+  border: 1px solid #d8e4df;
+  background: white;
+  padding: 8px;
+  font: inherit;
+}
+.calibrate hr {
+  margin: 20px 0;
+  border: none;
+  border-top: 1px solid #dfebe6;
+}
+.calibrate button {
+  width: 100%;
+  margin: 14px 0;
+}
+.calibrate .warning {
+  color: #9d4312;
+}
+@media (max-width: 900px) {
+  .reviewGrid {
+    display: flex;
+    flex-direction: column;
+    overflow: auto;
+  }
+  .reviewGrid > * {
+    flex-shrink: 0;
+  }
+  .viewList {
+    display: flex;
+    gap: 5px;
+    padding: 8px;
+  }
+  .viewList > strong {
+    display: none;
+  }
+  .viewList button {
+    width: 145px;
+    flex-shrink: 0;
+  }
+  .regionView {
+    height: 440px;
+  }
+  .review header {
+    font-size: 12px;
+  }
+  .review header a {
+    padding: 6px;
+    font-size: 11px;
+  }
+  .phase {
+    padding: 6px;
+    gap: 2px;
+  }
+}
+.featureTabs,
+.decisions,
+.objectName,
+.countBar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.featureTabs {
+  padding: 9px;
+  border-bottom: 1px solid #dfe9e5;
+}
+.featureTabs button,
+.review header button {
+  font-size: 13px;
+  padding: 7px;
+  border-radius: 8px;
+}
+.tabActive,
+.picked {
+  background: #dbf4ed;
+  color: #086b58;
+  font-weight: 600;
+}
+.sideTools .details {
+  border: 0;
+}
+.recognitionSummary {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.recognitionSummary .primary {
+  width: 100%;
+  font-size: 13px;
+}
+.recognitionSummary p {
+  padding: 0;
+  line-height: 1.9;
+  margin: 5px 0 13px;
+}
+.viewCard {
+  display: grid;
+  width: 100%;
+  text-align: start;
+  justify-content: stretch;
+  padding: 14px 0;
+  border-bottom: 1px solid #e2eae6;
+  margin-bottom: 9px;
+}
+.viewCard:hover {
+  background: #f3f9f6;
+}
+.viewCard > bdi {
+  font-weight: 600;
+  font-size: 13px;
+}
+.countBar span {
+  font-size: 12px;
+  font-weight: 600;
+  background: #f0f5f4;
+  padding: 4px 6px;
+  border-radius: 6px;
+}
+.candidate {
+  cursor: pointer;
+}
+.candidate:hover {
+  opacity: 1;
+}
+.objectName {
+  justify-content: space-between;
+  margin: 12px 0;
+}
+.inspect ul {
+  padding-right: 18px;
+  font-size: 12px;
+  line-height: 2;
+}
+.inspect .decisions button {
+  width: auto;
+  padding: 8px;
+  flex: 1;
+  background: #eef5f4;
+  border-radius: 8px;
+  color: #14745b;
+}
+.inspect .decisions button:nth-child(2) {
+  color: #a03b28;
+}
+.objectList {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+}
+.inspect .objectList button {
+  padding: 9px 3px;
+  margin: 0;
+  border: 1px solid #e7eeeb;
+  border-radius: 6px;
+  font-size: 11px;
+}
+@media (max-width: 900px) {
+  .review header {
+    flex-wrap: wrap;
+  }
+  .review header a {
+    margin-inline-start: 0;
+  }
+  .reviewGrid .regionView {
+    height: 435px;
+  }
+  .reviewGrid .viewList {
+    max-height: 110px;
+  }
+}

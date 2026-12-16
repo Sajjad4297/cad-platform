@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+tmp=$(mktemp -d)
+trap 'rm -rf -- "$tmp"' EXIT
+./cad examples/plan.dxf "$tmp/plan.json"
+python3 - "$tmp/plan.json" <<'PY'
+import json, sys
+p = json.load(open(sys.argv[1]))
+assert p["units"]["code"] == 4 and p["source_format"] == "dxf"
+assert "Walls" in p["layers"]
+wall, label = p["entities"]
+assert wall["closed"] and wall["vertices"][2] == [5000, 4000, 0]
+assert label["text"] == "Kitchen"
+PY
+for year in 2000 2018; do
+    tar -xOf vendor/libredwg.tar.xz "libredwg-0.15/test/test-data/$year/Line.dwg" > "$tmp/line.dwg"
+    ./cad "$tmp/line.dwg" "$tmp/line.json"
+    python3 - "$tmp/line.json" <<'PY'
+import json, sys
+p = json.load(open(sys.argv[1]))
+assert p["source_format"] == "dwg"
+assert any(e["type"] == "LINE" and e["start"] != e["end"] for e in p["entities"])
+PY
+done
+cp "$tmp/plan.json" "$tmp/previous"
+for ext in dwg dxf; do
+    echo invalid > "$tmp/bad.$ext"
+    if ./cad "$tmp/bad.$ext" "$tmp/plan.json" 2>"$tmp/error"; then exit 1; fi
+    cmp "$tmp/previous" "$tmp/plan.json"
+done
+./cad --geometry examples/plan.dxf "$tmp/geometry.json"
+python3 - "$tmp/geometry.json" <<'PY'
+import json, sys
+g = json.load(open(sys.argv[1]))
+assert g["schema"] == "geometry.v1" and g["units"] == "m"
+face, = g["faces"]
+assert face["area"] == 20 and face["perimeter"] == 18
+assert g["diagnostics"]["skipped"] == {"TEXT": 1}
+PY
+docker compose exec -T geometry python -B - < tests/geometry.py
+echo "CAD pipeline tests passed"
+
+docker compose exec -T api python - < tests/takeoff.py
+docker compose exec -T recognition python - < tests/recognition.py
+docker compose exec -T api python - < tests/scale.py
+docker compose exec -T recognition python - < tests/elements.py
+docker compose exec -T api python - < tests/element_review.py
+docker compose exec -T api python - < tests/rooms.py

@@ -1,0 +1,8 @@
+**
+!services/
+!services/vision/
+!services/vision/*.py
+!vendor/
+!vendor/vision/
+!vendor/vision/wheels/
+!vendor/vision/wheels/*.whl

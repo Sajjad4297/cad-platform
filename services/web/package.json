@@ -1,0 +1,14 @@
+{
+  "name": "cad-workspace",
+  "private": true,
+  "scripts": {
+    "build": "esbuild src.jsx --bundle --minify --loader:.woff2=file --outfile=dist/app.js && cp index.html dist/ && cp node_modules/@fontsource-variable/vazirmatn/LICENSE dist/font-license.txt"
+  },
+  "dependencies": {
+    "@fontsource-variable/vazirmatn": "^5.3.1",
+    "esbuild": "0.25.12",
+    "lucide-react": "0.548.0",
+    "react": "19.2.4",
+    "react-dom": "19.2.4"
+  }
+}

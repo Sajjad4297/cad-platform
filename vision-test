@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+[[ ${1:-} =~ ^[0-9a-f]{32}$ ]] || { echo 'Usage: ./vision-test JOB_ID' >&2; exit 2; }
+mkdir -p runs/vision/output vendor/vision/wheels
+exec 9>runs/vision/lock
+flock -n 9 || exit 1
+if ! sha256sum --check --quiet services/vision/wheels.sha256 2>/dev/null; then
+  args=(download --no-deps --only-binary=:all: --python-version 312 --platform manylinux_2_28_x86_64 --platform manylinux2014_x86_64 --platform linux_x86_64 --require-hashes -d vendor/vision/wheels)
+  python3 -m pip "${args[@]}" -r services/vision/dependencies.txt
+  python3 -m pip "${args[@]}" --index-url https://download.pytorch.org/whl/cpu -r services/vision/cpu.txt
+fi
+sha256sum --check --quiet services/vision/wheels.sha256
+weights=vendor/vision/best.safetensors
+if [[ ! -f $weights ]]; then
+ curl -fsSL --retry 2 https://huggingface.co/Yytsi/floorplan-to-3d-walls/resolve/68843a3ab7b12aa03b23c36f955a0d8099b4e2ee/best.safetensors -o "$weights.part"
+ mv "$weights.part" "$weights"
+fi
+echo "d7f6a0fd06e2931aecfc8c4849192c5e153701578026efc78d9a6246731a8d6c  $weights" | sha256sum -c -
+for path in parsed recognition; do
+ curl -fsS "http://127.0.0.1:${CAD_API_PORT:-8732}/jobs/$1/$path" -o "runs/vision/$path.json"
+done
+export VISION_UID=$(id -u) VISION_GID=$(id -g)
+docker compose build vision
+docker compose run --rm -T --no-deps vision

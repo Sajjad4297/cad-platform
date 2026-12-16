@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+mkdir -p vendor/wheels
+if [[ ! -f vendor/libredwg.tar.xz ]]; then
+    curl -fLsS --retry 3 https://ftp.gnu.org/gnu/libredwg/libredwg-0.15.tar.xz -o vendor/libredwg.tar.xz.part
+    mv vendor/libredwg.tar.xz.part vendor/libredwg.tar.xz
+fi
+if ! sha256sum --check --quiet dependencies.sha256 2>/dev/null; then
+    python3 -m pip download --only-binary=:all: --python-version 312 \
+        --platform manylinux_2_28_x86_64 --platform manylinux2014_x86_64 \
+        -d vendor/wheels ezdxf==1.4.3 fonttools==4.69.1 numpy==2.5.5 \
+        pyparsing==3.3.4 typing_extensions==4.16.0 shapely==2.1.2
+fi
+sha256sum --check dependencies.sha256
+if ! sha256sum --check --quiet infra/storage.sha256 2>/dev/null; then
+    python3 -m pip download --only-binary=:all: --python-version 312 \
+        --platform manylinux_2_28_x86_64 --platform manylinux2014_x86_64 \
+        --require-hashes -d vendor/db -r infra/storage.txt
+fi
+sha256sum --check --quiet infra/storage.sha256
+if [[ ! -e .env ]]; then
+    (umask 077
+     python3 - <<'PY'
+from pathlib import Path
+import secrets
+with Path(".env").open("x") as f:
+    for name in ("PG_ADMIN", "CAD_PASSWORD", "S3_PASSWORD"):
+        print(name + "=" + secrets.token_hex(24), file=f)
+PY
+    )
+fi
+(cd services/web && npm ci --no-audit --no-fund --prefer-offline && npm run build)
+docker compose build

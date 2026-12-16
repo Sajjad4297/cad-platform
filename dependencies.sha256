@@ -1,0 +1,7 @@
+0be320387464f1ef272cd0fdfe89ef3cebe2f9e01de53371a98e4baf6e7784ac  vendor/libredwg.tar.xz
+cef58f6d2d65b5aa523272cf07f65408af00661b445e15ed23891516c18d9f8b  vendor/wheels/ezdxf-1.4.3-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl
+b5d90b9fac1989a85661c3e4b2a9d482f98b62b7fdc817178f117a26e7329118  vendor/wheels/fonttools-4.69.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl
+704d819265e5d1064d932968e9ee85fff2103ccc78c05b878c06943ba27b8507  vendor/wheels/numpy-2.5.5-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl
+908d480b884e4c8418067f47abf4c4a90ac920b2b4e9436d6ca18080337b2dac  vendor/wheels/pyparsing-3.3.4-py3-none-any.whl
+481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8  vendor/wheels/typing_extensions-4.16.0-py3-none-any.whl
+1e7d4d7ad262a48bb44277ca12c7c78cb1b0f56b32c10734ec9a1d30c0b0c54b  vendor/wheels/shapely-2.1.2-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl

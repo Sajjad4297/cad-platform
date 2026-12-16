@@ -1,0 +1,15 @@
+*
+!vendor/
+vendor/*
+!vendor/libredwg.tar.xz
+!vendor/wheels/
+!vendor/db/
+!services/
+services/*
+!services/api/
+!services/geometry/
+!services/recognition/
+!services/parser/
+!services/shared/
+services/web/*
+**/__pycache__/

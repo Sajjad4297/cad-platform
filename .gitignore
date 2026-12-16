@@ -1,0 +1,12 @@
+vendor/
+__pycache__/
+.venv/
+.env
+*.dwg
+*.dxf
+!examples/*.dxf
+!tests/*.dxf
+/runs/
+
+node_modules/
+dist/

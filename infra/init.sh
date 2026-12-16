@@ -1,0 +1,7 @@
+set -eu
+psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" --set=pass="$CAD_PASSWORD" <<'SQL'
+CREATE EXTENSION IF NOT EXISTS postgis;
+CREATE ROLE cad LOGIN PASSWORD :'pass';
+CREATE SCHEMA pipeline AUTHORIZATION cad;
+CREATE SCHEMA geometry AUTHORIZATION cad;
+SQL
