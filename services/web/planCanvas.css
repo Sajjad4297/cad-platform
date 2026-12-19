@@ -1,0 +1,80 @@
+.planHeader > bdi {
+  font-size: 13px;
+}
+.planTools,
+.planSteps {
+  display: flex;
+  align-items: center;
+}
+.planTools {
+  gap: 3px;
+  border: 1px solid #d3e3dd;
+  border-radius: 11px;
+  background: #fff;
+  padding: 3px;
+  color: #145c50;
+  font-size: 13px;
+}
+.planSteps {
+  border-right: 1px solid #d3e3dd;
+  padding-right: 3px;
+}
+.planTools button {
+  padding: 0 8px;
+  min-width: 34px;
+  height: 34px;
+  border-radius: 7px;
+  gap: 5px;
+}
+.planTools button:enabled:hover,
+.planTools button[aria-pressed="true"] {
+  background: #def4eb;
+}
+.planSteps span {
+  text-align: center;
+  width: 49px;
+  font-variant-numeric: tabular-nums;
+}
+.crop.planCrop {
+  overflow: hidden;
+  border-radius: 9px;
+  background: #edf3f1;
+  outline: 1px solid #d8e5e1;
+}
+.planCrop > svg {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.planCrop > svg:focus-visible {
+  outline: 2px solid #14745b;
+  outline-offset: -2px;
+}
+.planCrop > svg:active,
+.planCrop > svg:active * {
+  cursor: grabbing !important;
+}
+.reviewGrid .regionView:has(.planCrop) {
+  overflow: auto;
+}
+.crop.planCrop {
+  min-height: 240px;
+}
+@media (max-width: 900px) {
+  .reviewGrid .regionView:has(.planCrop) {
+    height: auto;
+    overflow: visible;
+    padding: 12px;
+  }
+  .crop.planCrop {
+    flex: none;
+    height: clamp(310px, 48dvh, 520px);
+  }
+  .planTools button {
+    height: 38px;
+    min-width: 38px;
+  }
+  .planHeader {
+    gap: 6px;
+  }
+}

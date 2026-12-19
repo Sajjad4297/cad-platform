@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { num } from "./details";
 import { Shape } from "./recognition";
-import { Check, X, Undo2, ZoomIn, Maximize } from "lucide-react";
+import { Check, X, Undo2 } from "lucide-react";
 export const info = {
   symbol: ["مبلمان و تجهیزات", "#a22655"],
   stair: ["راه‌پله", "#ac2371"],
@@ -149,7 +149,6 @@ export function Inspect({
   error,
 }) {
   const [choice, C] = useState(initialChoice || null),
-    [zoom, Z] = useState(false),
     [filter, F] = useState(""),
     [zoning, setZoning] = useState(false),
     [zoneId, setZoneId] = useState(null),
@@ -176,7 +175,6 @@ export function Inspect({
     C(o.id);
   };
   const factor = doc?.units === "m" ? report.declared_metres_per_unit || 1 : 1;
-  const focus = zoom && obj ? obj : null;
   const types = region.room_types || {};
   const furniture = report.regions.find(
     (r) => r.furniture_alignment?.target === region.id,
@@ -219,28 +217,18 @@ export function Inspect({
   const roomName = (id) => (lookup.has(id) ? label(lookup.get(id)) : "سمت باز");
   const jump = (id) => {
     F("");
-    Z(false);
     select(lookup.get(id));
   };
-  const closeup =
-    focus?.bounds ||
-    (focus && [
-      Math.min(focus.start[0], focus.end[0]) - focus.span * 0.65,
-      Math.min(focus.start[1], focus.end[1]) - focus.span * 0.65,
-      Math.max(focus.start[0], focus.end[0]) + focus.span * 0.65,
-      Math.max(focus.start[1], focus.end[1]) + focus.span * 0.65,
-    ]);
   return (
     <>
       <div className="regionView">
-        <div className="regionName">
-          <bdi>{region.title || "کل نقشه"}</bdi>
-          <button onClick={() => Z(!zoom)}>
-            {zoom ? <Maximize size={16} /> : <ZoomIn size={16} />}
-            {zoom ? "نمای کامل" : "نمای نزدیک"}
-          </button>
-        </div>
-        <Shape region={region} model={model} factor={factor} bounds={closeup}>
+        <Shape
+          region={region}
+          model={model}
+          factor={factor}
+          interactive
+          target={activeGap || obj}
+        >
           {[...items.filter((o) => o !== obj), ...(obj ? [obj] : [])].map(
             (o) => {
               const color =

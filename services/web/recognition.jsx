@@ -1,3 +1,4 @@
+import { PlanCanvas } from "./planCanvas";
 import { Graph } from "./graph";
 import { Inspect, Counts, ScalePreview } from "./elements";
 import React, { useEffect, useMemo, useState } from "react";
@@ -26,8 +27,16 @@ const digits = (s) =>
     .replace(/[۰-۹]/g, (c) => "۰۱۲۳۴۵۶۷۸۹".indexOf(c))
     .replace(/[٠-٩]/g, (c) => "٠١٢٣٤٥٦٧٨٩".indexOf(c))
     .replace(/٫/g, ".");
-export function Shape({ region, model, factor, reference, children, bounds }) {
-  const [x, y, r, t] = bounds || region.bounds;
+export function Shape({
+  region,
+  model,
+  factor,
+  reference,
+  children,
+  interactive,
+  target,
+}) {
+  const [x, y, r, t] = region.bounds;
   const w = Math.max(r - x, 0.001),
     h = Math.max(t - y, 0.001),
     pad = Math.max(w, h) * 0.04;
@@ -53,34 +62,44 @@ export function Shape({ region, model, factor, reference, children, bounds }) {
       />
     ));
   }, [region, model, factor]);
-  return (
-    <div className="crop">
-      <svg viewBox={[x - pad, -t - pad, w + 2 * pad, h + 2 * pad].join(" ")}>
-        <rect
-          x={x}
-          y={-t}
-          width={w}
-          height={h}
-          fill="#ffffffbb"
-          stroke="#8bb9ad"
-          strokeDasharray="4 4"
+  const frame = [x - pad, -t - pad, w + 2 * pad, h + 2 * pad];
+  const drawing = (
+    <>
+      <rect
+        x={x}
+        y={-t}
+        width={w}
+        height={h}
+        fill="#ffffffbb"
+        stroke="#8bb9ad"
+        strokeDasharray="4 4"
+        vectorEffect="non-scaling-stroke"
+      />
+      {content}
+      {children}
+      {reference && (
+        <line
+          x1={reference.start[0]}
+          y1={-reference.start[1]}
+          x2={reference.end[0]}
+          y2={-reference.end[1]}
+          stroke="#e65c26"
+          strokeWidth="4"
+          strokeLinecap="round"
           vectorEffect="non-scaling-stroke"
         />
-        {content}
-        {children}
-        {reference && (
-          <line
-            x1={reference.start[0]}
-            y1={-reference.start[1]}
-            x2={reference.end[0]}
-            y2={-reference.end[1]}
-            stroke="#e65c26"
-            strokeWidth="4"
-            strokeLinecap="round"
-            vectorEffect="non-scaling-stroke"
-          />
-        )}
-      </svg>
+      )}
+    </>
+  );
+  if (interactive)
+    return (
+      <PlanCanvas frame={frame} title={region.title} target={target}>
+        {drawing}
+      </PlanCanvas>
+    );
+  return (
+    <div className="crop">
+      <svg viewBox={frame.join(" ")}>{drawing}</svg>
       {!content.length && !children && (
         <small>مسیر مستقیمی برای نمایش یافت نشد.</small>
       )}
