@@ -7,6 +7,9 @@ from psycopg.types.json import Jsonb
 from jobs import BUCKET, connect, store
 from takeoff import measure
 from rooms import infer
+from knowledge import build_graph
+from building import match_floors
+from automation import automate
 
 KINDS = {"plan","section","elevation","structure","roof","furniture","site","detail","unknown"}
 
@@ -68,6 +71,8 @@ def recognition(key, action, body=None):
             return 202,dict(state="pending" if job["state"]!="failed" else "failed")
         report=row["report"]
         revision=row["revision"]
+        if action=="graph":
+            return 200,build_graph(key,revision,report)
         if action=="elements":
             views=[]
             for region in report["regions"]:
@@ -87,14 +92,31 @@ def recognition(key, action, body=None):
                     else:
                         obj["span_m"]=obj["span"]*scale
                         obj["thickness_m"]=obj["thickness"]*scale
+                    obj.pop("boundary_alerts",None)
+                    if obj.get("room_id") not in accepted:
+                        obj.pop("room_id",None)
+                    if "circulation_ids" in obj:
+                        obj["circulation_ids"]=[i for i in obj["circulation_ids"] if i in accepted]
                     if "connected_ids" in obj:
                         obj["connected_ids"]=[i for i in obj["connected_ids"] if i in accepted]
                     if "adjacent_runs" in obj:
                         obj["adjacent_runs"]=[i for i in obj["adjacent_runs"] if i in accepted]
                     objects.append(obj)
-                views.append(dict(region_id=region["id"],level=setting["level"],repeats=setting["repeats"],
+                graph=region.get("room_graph",{})
+                nodes=[n for n in graph.get("nodes",[]) if n["id"] in accepted]
+                links=[e for e in graph.get("edges",[]) if e["door_id"] in accepted
+                       and e["source"] in accepted and (e["kind"]=="open_side" or e["target"] in accepted)]
+                ends={e["target"] for e in links}
+                terminals=[n for n in graph.get("terminals",[]) if n["id"] in ends]
+                outline=region.get("envelope")
+                extra={}
+                if outline and outline["components"] and all(i in accepted for i in outline["boundary_ids"]) and all(
+                        n["id"] in accepted for n in graph.get("nodes",[])):
+                    extra["envelope"]=dict(outline,area_m2=outline["area"]*setting["metres_per_unit"]**2,
+                        perimeter_m=outline["perimeter"]*setting["metres_per_unit"])
+                views.append(dict(room_graph=dict(nodes=nodes,edges=links,terminals=terminals),**extra,region_id=region["id"],level=setting["level"],repeats=setting["repeats"],
                                   metres_per_unit=setting["metres_per_unit"],elements=objects))
-            return 200,dict(schema="elements.v1",revision=revision,job_id=key,
+            return 200,dict(schema="elements.v1",engine_version=report.get("engine_version",1),revision=revision,job_id=key,
                             coordinates="native model space",scope="accepted objects on calibrated plans",views=views)
         if action=="levels":
             return 200,quantities(key,report,revision)
@@ -137,8 +159,10 @@ def recognition(key, action, body=None):
                 item=region["elements"][-1]
             else:
                 review(region,body,report["declared_metres_per_unit"])
-            if "room_state" in region and ("element_id" not in body or item["kind"]!="room"):
+            if "room_state" in region:
                 infer(region)
+                match_floors(report)
+            automate(report)
             seen=set()
             for item in report["regions"]:
                 if (item["review"] or {}).get("include"):
@@ -150,6 +174,8 @@ def recognition(key, action, body=None):
             if not updated:
                 return 409,dict(error="stale revision")
             revision=updated["revision"]
+        for v in report["regions"]:
+            v.pop("site_evidence",None)
         review_hints(db, report)
         return 200,dict(job_id=key,revision=revision,**report)
 

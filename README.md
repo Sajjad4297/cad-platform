@@ -78,7 +78,19 @@ Open تشخیص نقشه and select a floor card. Orange shows swing-door candid
 
 GET /jobs/{id}/recognition includes the candidate list per region. POST to the same URL with id (region ID), element_id, revision and decision (accepted, rejected or pending). GET /jobs/{id}/elements exposes only accepted objects on calibrated approved floors. Coordinates retain model units. span_m and thickness_m use the confirmed scale. A door span covers the frame and thickness describes jamb depth. A wall span measures the shared run of two edges. Counts are per plan, without multiplying typical floors.
 
-The detector uses direct model-space inserts and planar lines or lightweight polyline edges. It checks two matching jambs, swing arcs and radial leaves in local block coordinates, then applies the insertion transform. It looks for parallel wall faces on the same layer, with separation supported by wall-layer names or an inferred jamb-depth pattern. Windows require a matched rail triplet and two wall continuations. Curved walls, nested door inserts, unframed doors, additional window styles and arbitrary stair or furniture patterns are not reliably covered. A region with search_limited set has a truncated parallel-edge search. Detection runs on plan and unclassified regions at recognition time. A later change of view type alone does not trigger fresh detection.
+Detection uses planar lines, lightweight polylines, arcs and supported nested inserts. Doors can use framed blocks or a leaf and swing arc with wall support. Windows use two, three or four rails with host checks. Walls may use concentric arcs or parallel edges, short piers and continuous face evidence. Curves are approximated by chords. A region with search_limited set has a truncated parallel-edge search.
+
+### Recognition engine 2
+
+The recognition worker reads the immutable parser output. Increment VERSION in services/recognition/upgrade.py for a new recognition pass. Missing or older versions are processed once. Each successful replacement and its previous report in pipeline.recognition_history share a database transaction guarded by the revision. The archive key is (job_id, revision). A failed rebuild retains the previous report with failed_engine_version and does not retry continuously. A subsequent higher VERSION retries it.
+
+Upgrades preserve view boundaries, scale, repeat counts and manual virtual boundaries. Uniquely matched element decisions carry over by geometry and handles. Matching rooms use normalized polygons. Former structural column candidates become columns. Merged, ambiguous or changed reviewed elements require review again. See unmatched_review_ids and the archived report for their prior decisions.
+
+Overlapping collinear wall intervals with matching thickness are combined before connectivity analysis. Their source handles are retained. Columns participate in room closure and have a separate approved count in the quantity report. The engine does not subtract every intersection between walls and columns.
+
+In تشخیص عناصر use ستون, راه‌پله and چاهک احتمالی to inspect candidates. Stair detection looks for at least five regularly spaced parallel lines supported by a stair layer, another flight or a framed core. The highlighted area covers the observed tread lines. The number of lines does not establish a riser count. Shaft detection uses a closed rectangular lightweight polyline near a flight and opposing wall segments. Confirm the shaft function manually. Curved stairs, isolated unlabelled flights, partially drawn cores and shafts away from stairs may be missed.
+
+Stair and shaft footprints are overlays. They do not seal gaps or change measured areas. Check circulation_ids on rooms before using those areas. Shaft boundary_alerts are shown on selection. Rejecting the candidate restores those alerts to missing_boundaries. Approved stairs and shafts are available in the elements export and are excluded from automatic quantity totals.
 
 Synthetic checks are in tests/elements.py and tests/element_review.py. They verify specific geometry and review behavior. Establish field accuracy using independently annotated drawings including missed objects. Compare doors and windows with one-to-one matching, and wall centerlines by covered length and positional tolerance, since a wall may produce multiple runs.
 
@@ -95,3 +107,59 @@ Output includes PNG overlays, class-index masks (0 background, 1 wall, 2 door, 3
 Choose فضای بسته on a floor to inspect candidate spaces. The recognition worker joins transverse wall axes within roughly half the opposing wall thickness. It subtracts wall, door and window footprints from a padded frame, excludes the exterior and suppresses slivers using the median wall thickness. It skips truncated searches and plans with more than 2,000 active elements. Missing walls can merge spaces or leave a floor open. False partitions can split one room. Review the purple outlines before approving them.
 
 The recognition response includes connected_ids for active linear elements. Rooms carry rings (outer boundary followed by holes), boundary_ids, area and perimeter in drawing units. Changing a boundary decision recomputes the topology. Changed or newly recreated spaces require fresh review. The calibrated elements export includes area_m2, perimeter_m and boundary_review_complete for accepted rooms. Boundary identifiers provide evidence even when those elements have yet to be approved.
+
+### Recognition engine 3
+
+Select مرز بیرونی and ارتباط فضاها on a plan in the Persian inspector. Graph lines show door relationships, not walking paths. Each door is sampled at one quarter, one half and three quarters of its width just beyond both frame faces. Each side must consistently touch a supported room or the open space connected to the padded drawing frame. Ambiguous cases stay unresolved. An open side could lead to an unmapped interior. Each has a distinct terminal and cannot create a shortcut between rooms.
+
+The recognition report includes room_graph with nodes, terminals, undirected edges identified by door_id, and unresolved_doors per plan. Node roles describe enclosed spaces, circulation or outdoor text evidence. The envelope includes component rings in native coordinates, area and outer perimeter. It combines supported enclosures with nearby wall, column and opening geometry. Known patio and outdoor labels inside a polygon exclude its interior from the footprint. It does not infer unclosed wings or certify gross area. Disconnected results with gap warnings are flagged partial. Check gaps, virtual boundaries and the outline overlay before use.
+
+The calibrated elements export restricts graph links to accepted doors and endpoints. The candidate envelope is exported with area_m2 and perimeter_m only when all contributing boundaries and room nodes are accepted. Rejecting a room or boundary recalculates the derived results. Run tests/topology.py in the recognition service and tests/rooms.py in the API service for geometry and rollback-only persistence checks.
+
+### Recognition engine 4
+
+In the floor inspector, enable فضای باز to see connected open-space candidates. A dashed line marks a possible entrance. The engine requires a CAD line spanning a gap and tests whether it bounds a distinct part of the exterior free space. This temporary cut is kept out of wall quantities, room polygons and the door graph. It excludes recognized stair and shaft footprints. It can include circulation, yards and vehicle access. The yellow ramp estimate is a subset of the shaded area and must not be added to it.
+
+The recognition response provides open_spaces per plan with native rings, area, threshold source handle, adjacent door IDs, notes and vehicle outlines. Ramp estimates need a slope or ramp note and a perpendicular line starting at the middle of a threshold. Blue vehicle markers use a geometry fingerprint of the inspected car block in the reference DWG, including nested transforms. Other vehicle symbols may be missed. Neither those markers nor parking annotations establish stall capacity.
+
+Enable تطبیق طبقات and select a blue outline to see corresponding feature IDs. Report-level floor_matches contains pairwise translations from source to target and one-to-one column, shaft and stair candidates. The method assumes distinct level labels, common orientation and matching drawing units. It requires a unique translation supported by at least three non-collinear columns and 60 percent of the smaller column set. Stair and shaft footprints are then compared after translation. Rejected objects are excluded. Repeated floor counts are never expanded. Geometric correspondence does not confirm stair access, vertical continuity or a structural load path.
+
+Both features are provisional evidence in the recognition API. They are excluded from approved quantities. Run tests/building.py in the recognition service to check threshold evidence, slope, review updates, calibration mismatch and insufficient anchors.
+
+### Recognition engine 5
+
+Choose مبلمان و تجهیزات in the element filter to review fixtures. کاربری فضاها displays suggested room uses. Select a symbol to inspect its source view or navigate to its room. Rejecting or resetting a symbol recalculates its room’s suggestion. Room approval remains a geometric decision.
+
+A furniture view is registered by translation using door anchors and coincident line endpoints. At least three matching doors and 80 percent of the furniture view's detected doors are required. Plans with ten or more straight lines must match at least 60 percent of those lines. Close competing alignments abstain. Rotated or rescaled view registration is unsupported. The furniture view's furniture_alignment records the translation, reference doors and line counts.
+
+Symbol candidates retain source_region, original handles, plan coordinates, symbol_type and review decisions. The normalized stroke templates were derived from this project's example drawing. Names can suggest additional block types. Unrecognized nested geometry and different drafting conventions can be missed. The reference drawing is a regression fixture, not independent accuracy evidence.
+
+The recognition API returns room_types keyed by room ID. Suggestions use text inside the polygon, stair evidence and non-rejected symbols with a centroid inside the room and at least 80 percent footprint overlap. Conflicting or insufficient evidence leaves use unknown. Classifications do not affect quantities. The elements export includes only accepted symbols on calibrated plans and omits room references when the associated room is unapproved.
+
+### Building knowledge graph
+
+Open گراف ساختمان in the drawing summary. The three preset queries find rooms containing recognized plumbing fixtures, doors serving suggested living areas, and columns aligned across all drawn plans. The fourth tab searches by type, plan, label, element ID, block or CAD handle. Follow relationships, then use نمایش روی نقشه to open the selected element in the drawing inspector.
+
+GET /jobs/{id}/graph builds building-graph.v1 from one saved recognition revision. Use job_id and revision with each node ID when caching references. The endpoint returns nodes, edges, counts and query results. It omits rejected elements and non-plan views. Repeated floor plans count once. Measurements stay in drawing units unless an approved scale supplies metric fields.
+
+Each edge has source, target and relation. touches, door_connection and aligned_with can be traversed in either direction. Only door_connection links two spaces through a detected door. Open sides retain distinct terminals. Alignment is a geometric suggestion. endpoints_accepted reports the two node decisions only. It does not validate the relation, the intermediary door or a room classification. Graph downloads include unreviewed candidates. The approved element export is unchanged.
+
+The graph is generated on demand from PostgreSQL without a separate graph database. The projection tests in tests/knowledge.py cover revision isolation, rejection, scale, connectivity and example queries.
+
+### Exploded furniture and fixtures (engine v7, symbol version 2)
+
+After the template pass, the worker examines unused drawing strokes at the plan's estimated or reviewed scale. This works on plan entities and registered furniture views. It groups strokes by layer without depending on layer names. It skips uncertain scales and layers with more than 4,000 eligible strokes. The detector uses physical size ranges, so a scale error can suppress matches.
+
+- Rounded outlines with repeated cross marks suggest upholstered chairs, sofas and sectional seating.
+- Tables require nearby seating. Small square side tables are tentative, since other objects can have the same outline.
+- Paired pillows can identify beds. Four burners, two bowls with drains, or a drained oval inside a counter can suggest a stove, sink or basin. Cabinet runs require contiguous modules beside a detected appliance.
+
+These rules target specific drafting conventions. Simple rectangular outlines alone cannot establish a kitchen or bedroom. Recognition candidates carry their CAD handles and evidence codes. The building graph links assigned symbols through `has_fixture`. Table and cabinet candidates do not cast room-use votes. The new regression suite runs via `docker compose exec -T recognition python - < tests/furnishings.py`.
+
+### Functional zoning (engine v8)
+
+Use پهنه‌های عملکردی in the plan inspector. Select a numbered zone to highlight its parent room and see the evidence IDs. Each plan with a usable scale exposes `functional_zones`. The graph connects rooms to `functional_zone` nodes via `has_zone`, and zones to evidence objects via `supported_by`. Their estimated areas are already part of the room area. They never contribute extra rooms or quantities.
+
+The local detector examines rooms of at least 12 m² with at most 150 assigned fixtures and 16 interior door links. It groups seats around the nearest compatible table. A coffee table needs two seats including a sofa. Dining requires a dining table and three dining chairs, which can be recognized by block name. Kitchen evidence requires a nearby appliance cluster. It does not transfer furniture to other floors.
+
+A single stair-connected door can anchor an entrance. Circulation estimates follow paths toward other room doors inside inset free space, avoiding assigned furniture and claimed zones. Paths are buffered by 42 cm on each side. The 1.25 m entry radius and other margins are heuristics. Complex paths may be skipped and unassigned area stays unclassified. These are schematic estimates, unsuitable for clearance or egress verification.

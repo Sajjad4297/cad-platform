@@ -74,7 +74,7 @@ class Handler(BaseHTTPRequestHandler):
         self.reply(202, id=key)
 
     def do_GET(self):
-        route = re.fullmatch(r"/jobs/([a-f0-9]{32})/(estimate|recognition|levels|elements)", self.path)
+        route = re.fullmatch(r"/jobs/([a-f0-9]{32})/(estimate|recognition|levels|elements|graph)", self.path)
         if route:
             code, result = estimate(route[1]) if route[2]=="estimate" else recognition(route[1],route[2])
             return self.reply(code, **result)

@@ -38,7 +38,8 @@ assert len(window["adjacent_runs"])==2 and window["span"]==100
 assert not run(rails)
 assert not any(o["kind"]=="window" for o in run(walls[:2]+rails))
 assert len(run(walls+[dict(walls[0],handle="dup")]))==2
-assert not run([line(str(i),(0,i*20),(150,i*20),"stair") for i in range(8)])
+stairs,=run([line(str(i),(0,i*20),(150,i*20),"stair") for i in range(8)])
+assert stairs["kind"]=="stair" and stairs["tread_lines"]==8
 assert not run([line("a",(0,0),(200,0),"DIM"),line("b",(0,10),(200,10),"DIM")])
 diagonal,=run([line("x",(0,0),(100,100),"Walls"),line("y",(10,-10),(110,90),"Walls")])
 assert isclose(diagonal["span"],100*2**.5) and isclose(diagonal["thickness"],10*2**.5)

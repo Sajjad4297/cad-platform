@@ -1,0 +1,164 @@
+.kg {
+  color: #163830;
+  direction: rtl;
+}
+.kg header,
+.kgModes,
+.kgHead,
+.kg header a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.kg header {
+  padding: 14px 20px;
+  border-bottom: 1px solid #dce6e2;
+}
+.kg header a {
+  color: #146753;
+  margin-inline-start: auto;
+  font-size: 13px;
+}
+.kgModes {
+  padding: 12px 18px;
+  gap: 8px;
+}
+.kgModes button,
+.kgBranch button,
+.kgResult {
+  background: #f1f6f4;
+  border-radius: 9px;
+  padding: 9px 12px;
+  font-size: 13px;
+}
+.kgModes b {
+  margin-inline-start: 8px;
+}
+.kgModes [aria-pressed="true"] {
+  background: #075e50;
+  color: white;
+}
+.kgBody {
+  display: grid;
+  grid-template-columns: minmax(240px, 28%) 1fr;
+  flex: 1;
+  min-height: 0;
+  border-block: 1px solid #dce6e2;
+}
+.kgList,
+.kgFocus {
+  overflow: auto;
+  padding: 16px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.kgList {
+  background: #f6f9f8;
+  border-inline-end: 1px solid #dce6e2;
+}
+.kgResult {
+  display: grid;
+  text-align: start;
+  width: 100%;
+  gap: 4px;
+  margin-bottom: 8px;
+  background: white;
+  border: 1px solid #e0e8e5;
+}
+.kgResult[aria-pressed="true"],
+.kgBranch button:hover,
+.kgResult:hover {
+  background: #e0f4ee;
+  border-color: #439784;
+}
+.kg small,
+.kg footer,
+.kg details {
+  color: #526d65;
+  font-size: 12px;
+}
+.kgHead {
+  background: #eef5f4;
+  padding: 18px;
+  border-radius: 12px;
+  justify-content: space-between;
+}
+.kgHead h2 {
+  font-size: 19px;
+  margin: 6px 0;
+}
+.kg bdi {
+  font-size: 12px;
+  direction: ltr;
+}
+.kgBranch {
+  margin: 18px 12px;
+  padding-inline-start: 14px;
+  border-inline-start: 2px solid #a5ccc2;
+  font-size: 14px;
+}
+.kgBranch div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+.kgBranch small {
+  display: block;
+}
+.kg details,
+.kg footer {
+  padding: 10px 18px;
+}
+.kg summary {
+  cursor: pointer;
+}
+.kgSearch {
+  display: grid;
+  gap: 6px;
+  position: sticky;
+  top: -16px;
+  background: #f6f9f8;
+  padding: 8px 0;
+}
+.kgSearch > * {
+  width: 100%;
+  min-width: 0;
+  border-radius: 6px;
+  border: 1px solid #bed8d1;
+  padding: 7px;
+  font: inherit;
+  font-size: 13px;
+}
+@media (max-width: 740px) {
+  .kgBody {
+    grid-template-columns: 100%;
+    grid-template-rows: 31% 1fr;
+  }
+  .kg header,
+  .kgModes,
+  .kg footer,
+  .kgList,
+  .kgFocus {
+    padding: 8px;
+  }
+  .kgModes {
+    flex-wrap: nowrap;
+    overflow: auto;
+  }
+  .kgModes button {
+    white-space: nowrap;
+    flex: none;
+  }
+  .kgSearch {
+    position: static;
+    grid-template-columns: 1fr 1fr;
+  }
+  .kgSearch input {
+    grid-column: 1/-1;
+  }
+  .kgHead {
+    padding: 10px;
+  }
+}

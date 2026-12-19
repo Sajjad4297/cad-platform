@@ -1,19 +1,30 @@
 """Build tentative enclosed spaces from wall faces in native CAD coordinates."""
+from topology import topology
+from room_types import classify_rooms
+from building import open_spaces
 from hashlib import sha256
 from math import dist
 from statistics import median
-from shapely import LineString, Point, STRtree, box, get_parts, union_all, difference
+from shapely import Polygon, LineString, Point, STRtree, box, get_parts, union_all, difference
 from shapely.errors import GEOSException
 
 
 def infer(region):
+    region.pop("room_graph",None)
+    region.pop("room_types",None)
+    region["open_spaces"]=[]
+    region.pop("envelope",None)
     previous = {e["id"]: e["decision"] for e in region["elements"] if e["kind"] == "room"}
     base = [e for e in region["elements"] if e["kind"] != "room"]
     region["elements"] = base
     region["missing_boundaries"] = []
     for e in base:
         e.pop("connected_ids", None)
-    active = [e for e in base if e["decision"] != "rejected" and e["thickness"] > 0]
+    active = [e for e in base if e["decision"] != "rejected" and e["thickness"] > 0
+              and e["kind"] in ("wall","column","door","window")]
+    cores = [e for e in base if e["decision"] != "rejected" and e["kind"] in ("stair","shaft")]
+    for e in base:
+        e.pop("boundary_alerts", None)
     if (region.get("review") or {}).get("kind", region["kind"]) != "plan":
         region["room_state"] = "not_plan"
         return
@@ -21,21 +32,42 @@ def infer(region):
         region["room_state"] = "limited"
         return
     try:
-        rooms, gaps = enclosed(active, region["id"], region.get("labels", ()))
+        rooms, gaps, solids, outside, grid = enclosed(active, region["id"], region.get("labels", ()))
     except (GEOSException, ValueError, ArithmeticError):
         region["room_state"] = "failed"
         return
     for room in rooms:
         room["decision"] = previous.get(room["id"], "pending")
     base.extend(rooms)
+    # A stair symbol is evidence of circulation, never a solid wall.
+    for obj in cores:
+        footprint = union_all([Polygon(r) for r in obj["rings"]])
+        for room in rooms:
+            poly = Polygon(room["rings"][0],room["rings"][1:])
+            if poly.intersection(footprint).area > footprint.area*.5:
+                room.setdefault("circulation_ids", []).append(obj["id"])
+                if "circulation" not in room["evidence"]:
+                    room["evidence"].append("circulation")
+        if obj["kind"] == "shaft":
+            frame = footprint.buffer(min(obj["span"],obj["thickness"])*.25)
+            obj["boundary_alerts"] = [g for g in gaps if g["kind"]=="gap" and
+                                      frame.covers(LineString([g["start"],g["end"]]))]
+            gaps = [g for g in gaps if g not in obj["boundary_alerts"]]
     region["missing_boundaries"] = gaps
+    try:
+        classify_rooms(region)
+        topology(region,active,solids,outside,grid)
+        region["open_spaces"]=open_spaces(region,active,outside,grid)
+    except (GEOSException,ValueError,ArithmeticError):
+        region["room_state"]="failed"
+        return
     region["room_state"] = "ready"
 
 
 def enclosed(items, prefix, labels=()):
-    depths = [e["thickness"] for e in items if e["kind"] == "wall"]
+    depths = [e["thickness"] for e in items if e["kind"] in ("wall","column")]
     if not depths:
-        return [], []
+        return [], [], [], Polygon(), 0
     typical = median(depths)
     grid = typical * 1e-6
     axes = [LineString([e["start"], e["end"]]) for e in items]
@@ -161,7 +193,7 @@ def enclosed(items, prefix, labels=()):
         center = space.representative_point()
         primary = min(matched, key=lambda l: center.distance(Point(l["point"])), default=None)
         ev = ["closed_faces"]
-        if any(e["kind"] != "wall" for e in support):
+        if any(e["kind"] in ("door","window") for e in support):
             ev.append("opening_boundary")
         if primary:
             ev.append("text_label")
@@ -174,4 +206,5 @@ def enclosed(items, prefix, labels=()):
             rm["label"] = primary["text"]
             rm["text_handles"] = [l["handle"] for l in matched]
         rooms.append(rm)
-    return sorted(rooms, key=lambda e: e["bounds"]), missing
+    outside = union_all([p for p in get_parts(spaces) if p.distance(frame.boundary)<=grid*2])
+    return sorted(rooms, key=lambda e: e["bounds"]), missing, solids, outside, grid

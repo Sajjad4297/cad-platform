@@ -22,3 +22,10 @@ CREATE TABLE IF NOT EXISTS pipeline.recognition (
  job_id text PRIMARY KEY REFERENCES pipeline.jobs ON DELETE CASCADE,
  report jsonb NOT NULL, revision integer NOT NULL DEFAULT 0
 );
+
+CREATE TABLE IF NOT EXISTS pipeline.recognition_history (
+ job_id text NOT NULL REFERENCES pipeline.jobs ON DELETE CASCADE,
+ revision integer NOT NULL, report jsonb NOT NULL,
+ archived_at timestamptz NOT NULL DEFAULT now(),
+ PRIMARY KEY(job_id,revision)
+);

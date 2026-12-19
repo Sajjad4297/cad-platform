@@ -1,6 +1,6 @@
 """Closed-space geometry and rollback-only export checks."""
 from rooms import infer
-from math import isclose
+from math import isclose, dist
 from contextlib import nullcontext
 from uuid import uuid4
 from psycopg.types.json import Jsonb
@@ -8,7 +8,7 @@ import regions
 from jobs import connect
 
 def edge(i,a,b,kind="wall"):
-    return dict(id=i,kind=kind,handles=[i],start=a,end=b,thickness=10,decision="pending")
+    return dict(id=i,kind=kind,handles=[i],start=a,end=b,span=dist(a,b),thickness=10,decision="pending")
 
 base=[edge("a",(5,0),(195,0)),edge("b",(200,5),(200,95)),
       edge("c",(195,100),(5,100)),edge("d",(0,95),(0,5))]
@@ -68,3 +68,23 @@ with connect() as db, db.transaction(force_rollback=True):
     assert any(o["kind"]=="wall" and o.get("virtual") for o in data["regions"][0]["elements"])
     assert any(o["kind"]=="room" for o in data["regions"][0]["elements"])
 print("Interior dimensions, open boundaries, T junctions, openings, text labels, virtual closure, review invalidation and scaled export passed")
+
+# Graph exports require the door and both connected spaces to be reviewed.
+with connect() as db, db.transaction(force_rollback=True):
+    key=uuid4().hex
+    regions.connect=lambda:nullcontext(db)
+    db.execute("""INSERT INTO pipeline.jobs(id,filename,format,target,state,bytes)
+        VALUES(%s,'topology.dxf','dxf','parser','complete',1)""",(key,))
+    rooms=run(base+[edge("left",(100,5),(100,30)), edge("door",(100,30),(100,70),"door"), edge("right",(100,70),(100,95))])
+    for obj in region["elements"]:
+        obj["decision"]="accepted"
+    db.execute("INSERT INTO pipeline.recognition(job_id,report) VALUES (%s,%s)",
+               (key,Jsonb(dict(regions=[region],engine_version=3))))
+    def export_view():
+        return regions.recognition(key,"elements")[1]["views"][0]
+    view=export_view()
+    assert len(view["room_graph"]["edges"])==1 and isclose(view["envelope"]["area_m2"],2.31)
+    status,data=regions.recognition(key,"recognition",dict(id="plan",element_id=rooms[0]["id"],revision=0,decision="rejected"))
+    assert status==200 and not data["regions"][0]["room_graph"]["edges"]
+    assert not export_view()["room_graph"]["edges"]
+print("Calibrated exterior export and adjacency invalidation passed")

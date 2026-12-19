@@ -90,7 +90,9 @@ def measure_elements(report):
                 continue
             kind = obj["kind"]
             handles = obj.get("handles", [])
-            if kind == "wall":
+            if kind == "column" or "structural_column" in obj.get("evidence", []):
+                groups[("column", "ستون", "each")].append((repeats, handles))
+            elif kind == "wall":
                 t_cm = max(1, round(obj["thickness"] * scale * 100))
                 groups[("wall", f"دیوار {t_cm}cm", "m")].append((obj["span"] * scale * repeats, handles))
             elif kind == "door":
@@ -104,7 +106,7 @@ def measure_elements(report):
                 groups[("room_area", f"{tag} ({level})", "m2")].append((obj["area"] * scale * scale * repeats, handles))
                 groups[("room_perimeter", f"{tag} ({level})", "m")].append((obj["perimeter"] * scale * repeats, handles))
     rows = []
-    order = ["wall", "door", "window", "room_area", "room_perimeter"]
+    order = ["wall", "column", "door", "window", "room_area", "room_perimeter"]
     for (cand, name, unit), entries in groups.items():
         amount = round(math.fsum(v for v, _ in entries), 6)
         if not amount:

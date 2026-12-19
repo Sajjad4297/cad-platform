@@ -20,6 +20,7 @@ const unitNames = {
   lump: "مقطوع",
 };
 const names = {
+  column: "ستون تأییدشده",
   wall: "دیوار تأییدشده",
   room_area: "مساحت فضای تأییدشده",
   room_perimeter: "محیط فضای تأییدشده",

@@ -6,10 +6,7 @@ import time
 import traceback
 from psycopg.types.json import Jsonb
 from jobs import BUCKET, connect, initialize, store
-from recognize import analyze
-from elements import detect
-from fingerprints import enrich
-from rooms import infer
+from upgrade import rebuild, VERSION
 
 
 def run():
@@ -20,8 +17,9 @@ def run():
         Path("/tmp/heartbeat").touch()
         job = db.execute("""SELECT j.id,r.report,r.revision FROM pipeline.jobs j LEFT JOIN pipeline.recognition r ON r.job_id=j.id
            WHERE (state IN ('geometry','geometry_running','complete') OR error='geometry failed')
-           AND (r.job_id IS NULL OR r.report->>'element_engine' IS NULL OR r.report->>'symbol_version' IS NULL OR r.report->>'room_version' IS NULL)
-           ORDER BY created DESC LIMIT 1""").fetchone()
+           AND coalesce((r.report->>'engine_version')::integer,0)<%s
+           AND coalesce((r.report->>'failed_engine_version')::integer,0)<>%s
+           ORDER BY created DESC LIMIT 1""",(VERSION,VERSION)).fetchone()
         if not job:
             time.sleep(1)
             continue
@@ -29,28 +27,22 @@ def run():
         obj = store.get_object(BUCKET,key+"/parser.json")
         try:
             cad = json.load(obj)
-            report = job["report"] or analyze(cad)
-            if not report.get("element_engine"):
-                detect(cad,report["regions"])
-                report["element_state"]="ready"
-            enrich(cad, report["regions"])
-            for region in report["regions"]:
-                if "elements" in region:
-                    infer(region)
-            report["room_version"]=1
-        except (ValueError, KeyError, TypeError, ArithmeticError):
+            report = rebuild(cad, job["report"])
+        except Exception:
             traceback.print_exc()
-            report = job["report"] or dict(schema="recognition.v1",state="failed",regions=[])
-            report["element_state"]="failed"
+            report = dict(job["report"] or dict(schema="recognition.v1",state="failed",
+                                                element_state="failed",regions=[]))
+            report["failed_engine_version"]=VERSION
         finally:
             obj.close()
             obj.release_conn()
-        report.setdefault("room_version",0)
-        report["symbol_version"]=1
-        report.setdefault("element_engine","geometry-v1")
         if job["report"]:
-            db.execute("""UPDATE pipeline.recognition SET report=%s,revision=revision+1
-                        WHERE job_id=%s AND revision=%s""",(Jsonb(report),key,job["revision"]))
+            with db.transaction():
+                updated=db.execute("""UPDATE pipeline.recognition SET report=%s,revision=revision+1
+                    WHERE job_id=%s AND revision=%s""",(Jsonb(report),key,job["revision"]))
+                if updated.rowcount:
+                    db.execute("""INSERT INTO pipeline.recognition_history(job_id,revision,report)
+                        VALUES (%s,%s,%s)""",(key,job["revision"],Jsonb(job["report"])))
         else:
             db.execute("INSERT INTO pipeline.recognition(job_id,report) VALUES(%s,%s)",
                        (key,Jsonb(report)))

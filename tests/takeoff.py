@@ -30,3 +30,8 @@ vrows = {m["candidate"]: m for m in measure_elements(rep)}
 assert vrows["wall"]["quantity"] == 15.0 and vrows["door"]["quantity"] == 3
 assert vrows["room_area"]["quantity"] == 36.0 and vrows["room_perimeter"]["quantity"] == 42.0
 print("Quantity, verified-element takeoff and cost checks passed")
+
+from takeoff import measure_elements
+elements=[dict(kind=k,decision="accepted",thickness=10,span=100) for k in ("wall","column","shaft","stair")]
+rows=measure_elements(dict(regions=[dict(id="v",review=dict(include=True,metres_per_unit=.01,repeats=3),elements=elements)]))
+assert [(r["candidate"],r["quantity"]) for r in rows]==[("wall",3),("column",3)]

@@ -3,6 +3,7 @@ from collections import defaultdict
 from math import atan2, cos, sin, pi, radians, dist, degrees
 from statistics import median
 import re
+from structure import circulation, normalize
 
 def dot(p,q):
     return p[0]*q[0]+p[1]*q[1]
@@ -197,7 +198,7 @@ def expand(items,defs,patterns,col_patterns):
                 next_scale=(scale_mag*abs(sx)) if (scale_mag is not None and abs(abs(sx)-abs(sy))<=1e-6) else None
                 walk(block["entities"],local,layer,stack+[key],hnd,next_scale)
                 continue
-            if re.search(r"dim|text|axis|grid|furn|stair|hatch|مبلمان|اندازه",layer,re.I) or layer.casefold() in ("hid","ax"):
+            if re.search(r"dim|text|axis|grid|furn|stair|پله|hatch|مبلمان|اندازه",layer,re.I) or layer.casefold() in ("hid","ax"):
                 continue
             if e["type"]=="ARC" and scale_mag is not None:
                 c0=e["center"][:2]
@@ -519,7 +520,7 @@ def walls(raw_edges,doors,raw_columns=()):
                 continue
             mid=[(col["start"][0]+col["end"][0])/2,(col["start"][1]+col["end"][1])/2]
             if any(min(seg_dist(pt,an["start"],an["end"]) for pt in (col["start"],col["end"],mid))<=max(col["thickness"],an["thickness"])*.65 for an in col_anchors):
-                stitched.append(make("wall",col["handles"],col["start"],col["end"],col["thickness"],
+                stitched.append(make("column",col["handles"],col["start"],col["end"],col["thickness"],
                                      ["structural_column"],layer=col["layer"],block=col["block"]))
     return windows+stitched,limited
 
@@ -621,14 +622,25 @@ def detect(cad,regions):
         runs,limited=walls(raw_edges,doors,raw_columns)
         base=median(d["thickness"] for d in doors) if doors else None
         runs.extend(curved_walls(raw_arcs,base))
+        runs=normalize(runs)
         doors.extend(loose_doors(raw_arcs,raw_edges,runs,doors,base))
         # A wall is a supported overlapping run, not the full length of either edge.
-        region["elements"]=doors+runs
+        stair_edges = raw_edges + [(a,b,e["handle"],e["layer"]) for e in items
+            if re.search("stair|پله",e.get("layer",""),re.I) for a,b in edges(e)]
+        region["elements"]=doors+runs+circulation(stair_edges,items,runs)
         region["search_limited"]=limited
+        for col in runs:
+            if col["kind"] == "column":
+                a,b = complex(*col["start"]),complex(*col["end"])
+                offset = (b-a)*.5j*col["thickness"]/col["span"]
+                pts = [[z.real,z.imag] for z in (a-offset,b-offset,b+offset,a+offset,a-offset)]
+                col["rings"] = [pts]
+                xs,ys = zip(*pts)
+                col["bounds"] = [min(xs),min(ys),max(xs),max(ys)]
         for i,obj in enumerate(region["elements"]):
             obj["id"]=region["id"]+"-"+str(i+1)
         for obj in region["elements"]:
-            if obj["kind"]=="wall":
+            if obj["kind"] not in ("door","window"):
                 continue
             neighbors=[]
             for w in runs:

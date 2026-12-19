@@ -1,4 +1,5 @@
-import { Inspect, Counts } from "./elements";
+import { Graph } from "./graph";
+import { Inspect, Counts, ScalePreview } from "./elements";
 import React, { useEffect, useMemo, useState } from "react";
 import { Scan, CheckCircle2, X, Download } from "lucide-react";
 import { num } from "./details";
@@ -171,6 +172,7 @@ function Review({ region, model, doc, report, save, busy, error }) {
             </label>
             <hr />
             <strong>کنترل مقیاس</strong>
+            <ScalePreview region={region} />
             <small>
               مقیاس چاپی <bdi>{region.plot_scale || "نامشخص"}</bdi> · کد واحد
               فایل <bdi>{report.drawing_units.code}</bdi>
@@ -259,6 +261,8 @@ function Review({ region, model, doc, report, save, busy, error }) {
 }
 export default function Recognition({ job, parsed, model, doc }) {
   const [data, D] = useState(null),
+    [graphOpen, setGraphOpen] = useState(false),
+    [focus, setFocus] = useState(null),
     [inspect, InspectMode] = useState(true),
     [open, O] = useState(false),
     [selected, S] = useState(""),
@@ -330,8 +334,18 @@ export default function Recognition({ job, parsed, model, doc }) {
         </h2>
         <div className="detailbody">
           <p>
-            {num(plans)} پلان پیشنهادی · {num(reviewed)} تأییدشده
+            موتور نسخهٔ {num(data.engine_version || 1)} · {num(plans)} پلان
+            پیشنهادی · {num(reviewed)} تأییدشده
           </p>
+          {data.failed_engine_version && (
+            <p role="alert">به‌روزرسانی ناموفق بود. نتیجهٔ قبلی حفظ شده است.</p>
+          )}
+          {data.regions.some((r) => r.unmatched_review_ids?.length > 0) && (
+            <p role="alert">
+              بعضی از عناصر تغییر کرده‌اند. تصمیم‌های قبلی بایگانی شده‌اند و
+              نیاز به بررسی مجدد دارند.
+            </p>
+          )}
           <button
             className="primary"
             onClick={() => {
@@ -340,6 +354,9 @@ export default function Recognition({ job, parsed, model, doc }) {
             }}
           >
             تفکیک طبقات و مقیاس
+          </button>
+          <button className="primary" onClick={() => setGraphOpen(true)}>
+            گراف ساختمان
           </button>
           {data.regions
             .filter((r) => r.elements)
@@ -376,6 +393,20 @@ export default function Recognition({ job, parsed, model, doc }) {
           </a>
         </div>
       </div>
+      {graphOpen && (
+        <Graph
+          base={base}
+          revision={data.revision}
+          close={() => setGraphOpen(false)}
+          inspect={(n) => {
+            setGraphOpen(false);
+            setFocus(n.id);
+            S(n.plan_id);
+            InspectMode(true);
+            O(true);
+          }}
+        />
+      )}
       {open && (
         <div className="overlay phaseMask">
           <section className="review" role="dialog" aria-label="تفکیک طبقات">
@@ -402,7 +433,10 @@ export default function Recognition({ job, parsed, model, doc }) {
               <button
                 aria-label="بستن"
                 disabled={busy}
-                onClick={() => O(false)}
+                onClick={() => {
+                  setFocus(null);
+                  O(false);
+                }}
               >
                 <X size={19} />
               </button>
@@ -416,6 +450,7 @@ export default function Recognition({ job, parsed, model, doc }) {
                     disabled={busy}
                     className={region.id === r.id ? "picked" : ""}
                     onClick={() => {
+                      setFocus(null);
                       S(r.id);
                       E("");
                     }}
@@ -430,6 +465,7 @@ export default function Recognition({ job, parsed, model, doc }) {
               </div>
               {inspect && region.elements ? (
                 <Inspect
+                  initialChoice={focus}
                   key={region.id}
                   region={region}
                   model={model}
