@@ -163,3 +163,35 @@ Use پهنه‌های عملکردی in the plan inspector. Select a numbered zo
 The local detector examines rooms of at least 12 m² with at most 150 assigned fixtures and 16 interior door links. It groups seats around the nearest compatible table. A coffee table needs two seats including a sofa. Dining requires a dining table and three dining chairs, which can be recognized by block name. Kitchen evidence requires a nearby appliance cluster. It does not transfer furniture to other floors.
 
 A single stair-connected door can anchor an entrance. Circulation estimates follow paths toward other room doors inside inset free space, avoiding assigned furniture and claimed zones. Paths are buffered by 42 cm on each side. The 1.25 m entry radius and other margins are heuristics. Complex paths may be skipped and unassigned area stays unclassified. These are schematic estimates, unsuitable for clearance or egress verification.
+
+### Building hierarchy and apartment candidates (engine v9)
+
+The recognition report includes `hierarchy.floors` for each active drawn plan. Use واحدهای مسکونی in the element inspector to highlight potential private rooms, common stairs and entrance doors. Unassigned rooms are dashed. The graph connects plans to candidates via `has_apartment`, units to rooms via `includes_room`, and units to doors via `entered_through`. Existing room-to-zone and room-to-fixture links remain available.
+
+A shared stair candidate requires physical stair evidence and an open-side connection, multiple neighboring rooms or cross-floor stair alignment. Removing these cores from the door graph separates potential units. A component must have one detected entrance from a common stair, no unresolved open-side doors, one living room, a bedroom or kitchen, and a toilet or bathroom. Unknown rooms can belong through connectivity. A conflict in room use prevents assignment. Shared corridors without a recognized stair entrance, duplexes and units with multiple entrances may be missed.
+
+The detector counts drawn candidates once, even if a plan has a repeat setting. Areas are unions of detected room interiors, excluding walls, stairs, balconies and patios. Grouping suggests access rather than legal ownership. A similar layout requires translated one-to-one room matches, compatible uses, the same entry room and internal connections, and at least 80% aggregate intersection over union. The overlap measures geometry only. No candidate contributes additional area to takeoff.
+
+### Automatic floor counts (engine v10)
+
+The recognition response includes `storey_sources` with native coordinates, labels and CAD handles, and `reconstruction` with the evidence, warnings, floor instances and projected totals. Open برآورد ساختمان in the Persian summary for the estimated stack. For the single-ground, single-typical layout, the detector requires ascending signed levels bracketed by ground and roof plans, repeated in a vertical section. It excludes the street datum below the ground floor, roof and furniture duplicates. Framing titles, regular window rows and layout alignment supply supporting evidence. Heights refer to written plan annotations. Conflicting roof, basement and section spacing evidence is flagged separately. Ambiguous plan variants, insufficient evidence or competing upper levels suppress automatic totals.
+
+The graph links projected storeys to drawn plans via `uses_plan`, and apartment instances to drawn candidates via `uses_layout`. Each original room and fixture remains a single node. Space totals include shared and unassigned spaces. Apartment interior areas count assigned rooms only and are computed before rounding. Review counts override inference. Automatic estimates never write a review, approve geometry or alter verified takeoff. Run the storey tests from the repository root with `docker compose exec -T api python - < tests/storey_projection.py`.
+
+### Automatic 3D reconstruction
+
+Open **مدل سه‌بعدی ساختمان** in the recognition view. The browser builds a schematic model from the existing report using WebGL 2. Drag to orbit, right-drag to pan, scroll to zoom, or isolate a storey. The GLB download always contains the assembled building in metres, including hidden levels. Each floor carries its source plan and elevation in node extras.
+
+The viewer requires a common scale and linked plans with at least three alignment pairs. It uses written plan elevations when complete and otherwise assumes 3 m spacing. Slabs (18 cm), opening heights, low site walls, stair routes and roof surfaces are approximate. Missing wall segments remain open. Apartment colours show proposed membership. Run `node services/web/geometry3d.test.mjs` after installing the web dependencies to check registration, wall openings, slab holes and unsupported inputs.
+
+### Section and façade measurements (recognition v11)
+
+The recognition report now stores local measurements in `reconstruction.vertical`. Two agreeing building sections can supply the floor assembly depth and parapet height. The viewer traces a schematic 15 cm wide parapet around the upper plan. Door and window families need repeated block frames in multiple sections. Window families also need a repeated column on an elevation at the section spacing. Mirrored inserts are supported. Unmatched openings, including separate basement openings, retain the fallback dimensions.
+
+Plan widths select a single compatible family (within 3.5 cm for doors and 23% for windows to allow rough openings). This is approximate matching. Floor elevations, plan widths, quantities and reviewed decisions remain independent of these inferred dimensions. Source region IDs and block handles are included in the report and GLB extras. Rebuild API, recognition and frontend together.
+
+### Façade registration (recognition v12)
+
+The engine groups elevation inserts by storey, tests mirrored and direct projections against aligned plans and records links under `reconstruction.vertical.matches`. Ordinary windows must agree within 45 cm horizontally and 43 cm in width. The result retains the plan geometry. A complete upper roof edge can anchor a horizontal projection. Unsupported and ambiguous projections keep the previous viewer defaults.
+
+A separate south-facing balcony heuristic requires a paired panel and surround, window and glazed-door blocks, a wide plan opening and a matching front line. The plan determines position. A local displacement up to 1.5 m is permitted for this schematic projection, with a viewer warning over 45 cm. These candidates never change takeoff quantities. Run `tests/spatial_views.py` in the API container and `node services/web/geometry3d.test.mjs` locally.

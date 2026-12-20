@@ -12,8 +12,9 @@ from building import match_floors
 from automation import automate, collect_dimensions
 
 from symbols import recognize_symbols
+from storeys import collect_storeys
 
-VERSION = 8
+VERSION = 12
 
 
 def signature(obj):
@@ -73,6 +74,7 @@ def rebuild(cad, previous=None):
     match_floors(report)
     enrich(cad,report["regions"])
     collect_dimensions(cad, report)
+    collect_storeys(cad, report)
     automate(report)
     report.update(engine_version=VERSION,element_engine=f"geometry-v{VERSION}",
                   zone_version=1,symbol_version=3,room_version=3,element_state="ready")

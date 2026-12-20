@@ -1,3 +1,4 @@
+import { Building3D } from "./Building3D";
 import { PlanCanvas } from "./planCanvas";
 import { Graph } from "./graph";
 import { Inspect, Counts, ScalePreview } from "./elements";
@@ -106,13 +107,79 @@ export function Shape({
     </div>
   );
 }
+function Storeys({ data }) {
+  const stack = data.reconstruction;
+  if (!stack) return null;
+  const t = stack.totals;
+  if (!t)
+    return stack.status === "conflict" ? (
+      <p>شواهد تعداد طبقات متناقض است.</p>
+    ) : null;
+  const names = {
+    section_spacing_mismatch:
+      "فاصلهٔ خطوط مقطع با اختلاف ترازهای نوشته‌شده سازگار نیست.",
+    roof_level_mismatch: "تراز بام در پلان و مقطع متفاوت است.",
+    basement_level_mismatch: "تراز زیرزمین در پلان و مقطع متفاوت است.",
+    review_overrides_count: "تعداد ثبت‌شده جایگزین برآورد شده است.",
+    conflicting_floor_counts: "شواهد تعداد طبقات متناقض است.",
+  };
+  return (
+    <details
+      className="storeySummary"
+      style={{
+        padding: "10px",
+        borderRadius: 8,
+        background: "#e8f5f0",
+        marginBlock: 8,
+      }}
+    >
+      <summary style={{ cursor: "pointer", fontWeight: 700 }}>
+        برآورد ساختمان · {num(t.storeys)} طبقه · {num(t.apartment_candidates)}{" "}
+        واحد
+      </summary>
+      <p>
+        با احتساب تکرار پلان‌ها · {num(t.spaces)} فضا، شامل{" "}
+        {num(t.apartment_spaces)} فضا در واحدها
+      </p>
+      {t.estimated_apartment_area_m2 != null && (
+        <p>
+          جمع تقریبی مساحت داخلی واحدها · {num(t.estimated_apartment_area_m2)}{" "}
+          متر مربع
+        </p>
+      )}
+      {stack.instances.map((s) => (
+        <div key={s.id} className="storeyRow">
+          {floors[s.role] ||
+            data.regions.find((r) => r.id === s.plan_id)?.title}{" "}
+          {s.role === "typical" && num(s.index)}
+          {s.plan_level_m != null && (
+            <>
+              {" "}
+              · <bdi dir="ltr">{num(s.plan_level_m)}</bdi> متر
+            </>
+          )}
+        </div>
+      ))}
+      {stack.warnings.map((w) => (
+        <p key={w} style={{ color: "#884203" }}>
+          {names[w] || w}
+        </p>
+      ))}
+      <small>
+        ترازها از پلان خوانده شده‌اند. مقادیر تخمینی در مترهٔ تأییدشده اعمال
+        نمی‌شوند.
+      </small>
+    </details>
+  );
+}
 function Review({ region, model, doc, report, save, busy, error }) {
+  const suggested = report.reconstruction?.counts?.[region.id];
   const old = region.review;
   const [kind, K] = useState(old?.kind || region.kind),
     [level, L] = useState(
       old?.level || floors[region.level] || region.level || "",
     ),
-    [repeat, R] = useState(old?.repeats ?? ""),
+    [repeat, R] = useState(old?.repeats ?? suggested ?? ""),
     [refId, F] = useState(old?.reference || region.references[0]?.id),
     [meters, M] = useState(old?.metres ?? "");
   const ref = region.references.find((a) => a.id === refId);
@@ -190,6 +257,9 @@ function Review({ region, model, doc, report, save, busy, error }) {
               />
             </label>
             <hr />
+            {suggested && !old && (
+              <small>تعداد پیشنهادی از روی نقشه · {num(suggested)}</small>
+            )}
             <strong>کنترل مقیاس</strong>
             <ScalePreview region={region} />
             <small>
@@ -280,6 +350,7 @@ function Review({ region, model, doc, report, save, busy, error }) {
 }
 export default function Recognition({ job, parsed, model, doc }) {
   const [data, D] = useState(null),
+    [showModel, setModel] = useState(false),
     [graphOpen, setGraphOpen] = useState(false),
     [focus, setFocus] = useState(null),
     [inspect, InspectMode] = useState(true),
@@ -356,6 +427,13 @@ export default function Recognition({ job, parsed, model, doc }) {
             موتور نسخهٔ {num(data.engine_version || 1)} · {num(plans)} پلان
             پیشنهادی · {num(reviewed)} تأییدشده
           </p>
+          {data.hierarchy && (
+            <p className="unitSummary">
+              {num(data.hierarchy.apartment_candidates)} واحد پیشنهادی در
+              پلان‌های ترسیم‌شده · بدون احتساب تکرار طبقات
+            </p>
+          )}
+          <Storeys data={data} />
           {data.failed_engine_version && (
             <p role="alert">به‌روزرسانی ناموفق بود. نتیجهٔ قبلی حفظ شده است.</p>
           )}
@@ -373,6 +451,9 @@ export default function Recognition({ job, parsed, model, doc }) {
             }}
           >
             تفکیک طبقات و مقیاس
+          </button>
+          <button className="primary" onClick={() => setModel(true)}>
+            مدل سه‌بعدی ساختمان
           </button>
           <button className="primary" onClick={() => setGraphOpen(true)}>
             گراف ساختمان
@@ -412,6 +493,7 @@ export default function Recognition({ job, parsed, model, doc }) {
           </a>
         </div>
       </div>
+      {showModel && <Building3D data={data} close={() => setModel(false)} />}
       {graphOpen && (
         <Graph
           base={base}

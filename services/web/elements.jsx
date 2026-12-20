@@ -150,6 +150,7 @@ export function Inspect({
 }) {
   const [choice, C] = useState(initialChoice || null),
     [filter, F] = useState(""),
+    [showUnits, setUnits] = useState(false),
     [zoning, setZoning] = useState(false),
     [zoneId, setZoneId] = useState(null),
     [furnish, setFurnish] = useState(false),
@@ -158,6 +159,13 @@ export function Inspect({
     [levels, setLevels] = useState(false),
     [links, setLinks] = useState(false),
     [gapIdx, G] = useState(null);
+  const floor = report.hierarchy?.floors.find((f) => f.plan_id === region.id);
+  const apartments = floor?.apartments || [];
+  const unitColor = (i) => ["#087669", "#3657ba", "#af3966", "#6741a1"][i % 4];
+  const unitIndex = (id) =>
+    apartments.findIndex(
+      (u) => u.room_ids.includes(id) || u.entry_door_id === id,
+    );
   const functionalZones = region.functional_zones || [];
   const currentZone = functionalZones.find((z) => z.id === zoneId);
   const all = region.elements || [];
@@ -525,6 +533,49 @@ export function Inspect({
                 </title>
               </path>
             ))}
+          {showUnits && floor && (
+            <g pointerEvents="none">
+              {all
+                .filter((o) => o.kind === "room" && o.decision !== "rejected")
+                .map((o) => {
+                  const i = unitIndex(o.id);
+                  const common = floor.common_room_ids.includes(o.id);
+                  const color =
+                    i >= 0 ? unitColor(i) : common ? "#bc6306" : "#708090";
+                  return (
+                    <path
+                      className="unitRoom"
+                      key={o.id}
+                      d={draw(o.rings)}
+                      fill={color}
+                      fillOpacity={i >= 0 || common ? 0.29 : 0.06}
+                      fillRule="evenodd"
+                      stroke={color}
+                      vectorEffect="non-scaling-stroke"
+                      strokeWidth={2}
+                      strokeDasharray={i < 0 && !common ? "4 3" : undefined}
+                    />
+                  );
+                })}
+              {apartments.map((u, i) => {
+                const door = lookup.get(u.entry_door_id);
+                return (
+                  <line
+                    className="unitEntrance"
+                    key={u.id}
+                    x1={door.start[0]}
+                    y1={-door.start[1]}
+                    x2={door.end[0]}
+                    y2={-door.end[1]}
+                    stroke="#d12642"
+                    strokeLinecap="round"
+                    strokeWidth={7}
+                    vectorEffect="non-scaling-stroke"
+                  />
+                );
+              })}
+            </g>
+          )}
           {zoning &&
             functionalZones.map((z, i) => (
               <g key={z.id} className="functionalZone" pointerEvents="none">
@@ -583,6 +634,16 @@ export function Inspect({
         </Shape>
         {graph && (
           <div className="countBar">
+            {floor && (
+              <label>
+                <input
+                  type="checkbox"
+                  checked={showUnits}
+                  onChange={(e) => setUnits(e.target.checked)}
+                />{" "}
+                واحدهای مسکونی
+              </label>
+            )}
             {functionalZones.length > 0 && (
               <label>
                 <input
@@ -757,6 +818,50 @@ export function Inspect({
             )}
           </>
         )}
+        {showUnits && floor && (
+          <div className="unitLegend">
+            <small>
+              <b style={{ color: "#bc6306" }}>
+                مشاعات احتمالی · {num(floor.common_room_ids.length)}
+              </b>{" "}
+              · بدون تخصیص · {num(floor.unassigned_room_ids.length)} فضا
+            </small>
+            {!apartments.length && (
+              <small> · شواهد کافی برای تشخیص واحد وجود ندارد.</small>
+            )}
+            {apartments.map((u, i) => {
+              const links = report.hierarchy.layout_matches.filter(
+                (m) => m.source === u.id || m.target === u.id,
+              );
+              return (
+                <div key={u.id} className="countBar">
+                  <button
+                    style={{ color: unitColor(i) }}
+                    onClick={() => jump(u.entry_room_id)}
+                  >
+                    واحد پیشنهادی {num(i + 1)} · {num(u.room_ids.length)} فضا
+                    {u.estimated_area_m2 != null &&
+                      " · جمع مساحت تخمینی " +
+                        num(u.estimated_area_m2) +
+                        " متر مربع"}
+                  </button>
+                  <button
+                    style={{ color: "#b12642" }}
+                    onClick={() => jump(u.entry_door_id)}
+                  >
+                    ورودی <bdi>{u.entry_door_id}</bdi>
+                  </button>
+                  {links.length > 0 && (
+                    <small>
+                      هم‌پوشانی با پلان مشابه ·{" "}
+                      {links.map((m) => num(m.overlap * 100) + "٪").join("، ")}
+                    </small>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
         <Counts items={all} />
         {all.some((o) => o.boundary_alerts?.length) && (
           <small>
@@ -839,6 +944,15 @@ export function Inspect({
                 <bdi>{obj.kind === "room" ? "" : obj.block || obj.id}</bdi>
               </b>
               <small>{state[obj.decision]}</small>
+              {unitIndex(obj.id) >= 0 && (
+                <small>
+                  واحد پیشنهادی {num(unitIndex(obj.id) + 1)}{" "}
+                  {obj.kind === "door" && " · ورودی"}
+                </small>
+              )}
+              {floor?.common_room_ids.includes(obj.id) && (
+                <small>راه‌پلهٔ مشترک احتمالی</small>
+              )}
               {obj.confidence && !obj.virtual && (
                 <small>
                   امتیاز شواهد هندسی · {num(obj.confidence.score)} از ۱۰۰

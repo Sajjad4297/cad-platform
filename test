@@ -55,3 +55,7 @@ docker compose exec -T api python - < tests/knowledge.py
 docker compose exec -T recognition python - < tests/automation.py
 docker compose exec -T recognition python - < tests/furnishings.py
 docker compose exec -T recognition python - < tests/zoning.py
+docker compose exec -T recognition python - < tests/hierarchy.py
+docker compose exec -T api python - < tests/storey_projection.py
+docker compose exec -T api python - < tests/spatial_views.py
+docker compose exec -T api python - < tests/vertical_views.py

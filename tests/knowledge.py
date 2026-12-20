@@ -42,3 +42,12 @@ zone["source_ids"]=["entry"]
 g=build_graph("job",7,dict(regions=[preview]))
 assert g["counts"]["nodes"]["functional_zone"]==1
 assert g["counts"]["edges"]["has_zone"]==g["counts"]["edges"]["supported_by"]==1
+unit = dict(id="unit", room_ids=["living"], entry_door_id="entry", common_room_id="wc")
+floor = dict(plan_id="a", apartments=[unit], unassigned_room_ids=[], common_room_ids=["wc"])
+snapshot=dict(regions=[preview],hierarchy=dict(floors=[floor]))
+g=build_graph("job",8,snapshot)
+assert g["counts"]["nodes"]["apartment_candidate"]==1
+assert next(n for n in g["nodes"] if n["id"]=="living")["apartment_id"]=="unit"
+assert next(n for n in g["nodes"] if n["id"]=="wc")["access_role"]=="common_candidate"
+preview["elements"][-1]["decision"]="rejected"
+assert "apartment_candidate" not in build_graph("job",9,snapshot)["counts"]["nodes"]

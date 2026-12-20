@@ -5,6 +5,9 @@ import { info, symbolNames, uses, zonesFa } from "./elements";
 import "./graph.css";
 
 const kinds = {
+  storey: "طبقهٔ بازسازی‌شده",
+  apartment_instance: "واحد برآوردی",
+  apartment_candidate: "واحد مسکونی پیشنهادی",
   functional_zone: "پهنهٔ عملکردی",
   building: "ساختمان",
   plan: "پلان",
@@ -14,6 +17,15 @@ const kinds = {
   vehicle_symbol: "نماد خودرو",
 };
 const relations = {
+  has_storey: "طبقات ساختمان",
+  uses_plan: "پلان مبنا",
+  projects_apartment: "واحد برآوردی طبقه",
+  uses_layout: "الگوی واحد",
+  has_apartment: "واحدهای مسکونی",
+  includes_room: "فضاهای واحد",
+  entered_through: "در ورودی واحد",
+  common_circulation: "مشاعات احتمالی",
+  similar_layout: "واحد با چیدمان مشابه",
   has_zone: "پهنه‌های فضا",
   supported_by: "شواهد پهنه",
   has_plan: "پلان ساختمان",
@@ -36,6 +48,9 @@ const titles = [
 ];
 const typeName = (k) => info[k]?.[0] || kinds[k] || k;
 const name = (n) =>
+  (n.kind === "storey" &&
+    n.plan_level_m != null &&
+    "تراز " + num(n.plan_level_m) + " متر") ||
   (n.kind === "functional_zone" && zonesFa[n.use]) ||
   symbolNames[n.symbol_type] ||
   uses[n.use] ||

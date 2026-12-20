@@ -19,7 +19,7 @@ ENTRYPOINT ["python", "worker.py"]
 
 FROM runtime AS spatial
 RUN --mount=type=bind,source=vendor/wheels,target=/wheels pip install --no-cache-dir --no-index --find-links=/wheels shapely==2.1.2
-COPY services/shared/rooms.py services/shared/topology.py services/shared/building.py services/shared/room_types.py services/shared/automation.py services/shared/zoning.py ./
+COPY services/shared/rooms.py services/shared/topology.py services/shared/building.py services/shared/room_types.py services/shared/automation.py services/shared/zoning.py services/shared/hierarchy.py services/shared/storeys.py services/shared/vertical.py services/shared/facade_match.py ./
 
 FROM spatial AS api
 COPY services/shared/jobs.py services/api/*.py ./

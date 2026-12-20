@@ -109,6 +109,51 @@ def build_graph(job_id, revision, report):
                 add(cid,"vehicle_symbol",plan_id=pid,handles=[car["handle"]])
                 link(zid,"contains",cid)
 
+    hierarchy = report.get("hierarchy", {})
+    for floor in hierarchy.get("floors", []):
+        pid = floor["plan_id"]
+        if pid not in nodes:
+            continue
+        for room in floor["unassigned_room_ids"]:
+            if room in nodes:
+                nodes[room]["access_role"] = "unassigned"
+        for room in floor["common_room_ids"]:
+            if room in nodes:
+                nodes[room]["access_role"] = "common_candidate"
+            link(pid,"common_circulation",room)
+        for unit in floor["apartments"]:
+            entry = unit["entry_door_id"]
+            if any(i not in nodes for i in [entry,unit["common_room_id"],*unit["room_ids"]]):
+                continue
+            key = unit["id"]
+            add(key,"apartment_candidate",plan_id=pid,**{k:v for k,v in unit.items() if k!="id"})
+            link(pid,"has_apartment",key)
+            link(key,"entered_through",entry)
+            for room in unit["room_ids"]:
+                nodes[room].update(apartment_id=key, access_role="private_candidate")
+                link(key,"includes_room",room)
+    for match in hierarchy.get("layout_matches", []):
+        link(match["source"],"similar_layout",match["target"],overlap=match["overlap"],
+             room_pairs=match["room_pairs"])
+
+    reconstruction = report.get("reconstruction", {})
+    for storey in reconstruction.get("instances", []):
+        key, pid = storey["id"], storey["plan_id"]
+        if pid not in nodes:
+            continue
+        add(key, "storey", **{k:v for k,v in storey.items() if k!="id"})
+        link(job_id, "has_storey", key)
+        link(key, "uses_plan", pid)
+        for floor in hierarchy.get("floors", []):
+            if floor["plan_id"] != pid:
+                continue
+            for unit in floor["apartments"]:
+                if unit["id"] in nodes:
+                    instance = key + ":" + unit["id"]
+                    add(instance, "apartment_instance", plan_id=pid, status="projected",
+                        estimated_area_m2=unit["estimated_area_m2"])
+                    link(key, "projects_apartment", instance)
+                    link(instance, "uses_layout", unit["id"])
     for pair in report.get("floor_matches",[]):
         for match in pair["pairs"]:
             a,b=match["source"],match["target"]
@@ -118,7 +163,8 @@ def build_graph(job_id, revision, report):
 
     return dict(schema="building-graph.v1",job_id=job_id,revision=revision,
                 engine_version=report.get("engine_version"),state=report.get("state"),
-                scope="drawn plans once, rejected elements excluded, relationships inferred",
+                scope="drawn plans once, storeys and apartment instances projected separately",
+                reconstruction=reconstruction,
                 units="native model coordinates, estimated_ metrics are previews, unprefixed metrics require calibration",
                 nodes=list(nodes.values()),edges=edges,excluded_rejected=excluded,
                 counts=dict(nodes=dict(Counter(n["kind"] for n in nodes.values())),

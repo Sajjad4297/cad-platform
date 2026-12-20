@@ -6,6 +6,8 @@ from math import isclose
 from shapely.affinity import translate
 from shapely.geometry import Polygon
 from zoning import zone_plan
+from hierarchy import build_hierarchy
+from storeys import reconstruct
 
 FACTORS = (1, .3048, .1, .0254, .01, .001)
 UNITS = {"m": 1, "cm": .01, "mm": .001}
@@ -183,3 +185,5 @@ def automate(report):
 
     for region in report["regions"]:
         zone_plan(region)
+    build_hierarchy(report)
+    reconstruct(report)
