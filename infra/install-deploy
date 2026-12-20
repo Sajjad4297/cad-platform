@@ -1,0 +1,31 @@
+#!/bin/bash
+# Run from a trusted root shell on the existing Ubuntu server.
+set -euo pipefail
+cd /var/www/cad-platform
+[[ $EUID == 0 && -f .env && -f compose.ghcr.yaml ]] || exit 1
+command -v visudo >/dev/null
+command -v flock >/dev/null
+key=$(cat)
+[[ "$key" =~ ^ssh-ed25519\ [a-zA-Z0-9+/=]+$ ]] || {
+  echo "Supply only the first two fields of the public Ed25519 key." >&2
+  exit 1
+}
+ssh-keygen -lf /dev/stdin <<<"$key"
+if id cad-deploy >/dev/null 2>&1; then
+  echo "cad-deploy already exists. Refusing to replace an existing account." >&2
+  exit 1
+fi
+rule='cad-deploy ALL=(root) NOPASSWD: /usr/local/sbin/cad-release ""'
+visudo -cf - <<<"$rule"
+useradd --system --create-home --home-dir /var/lib/cad-deploy --shell /bin/sh cad-deploy
+install -o root -g root -m 0755 infra/cad-release /usr/local/sbin/cad-release
+home=/var/lib/cad-deploy
+chown root:root "$home"
+chmod 0755 "$home"
+install -d -o root -g root -m 0755 "$home/.ssh"
+printf 'restrict,command="/usr/bin/sudo -n /usr/local/sbin/cad-release" %s\n' "$key" > "$home/.ssh/authorized_keys"
+chmod 0644 "$home/.ssh/authorized_keys"
+printf '%s\n' "$rule" > /etc/sudoers.d/cad-deploy
+chmod 0440 /etc/sudoers.d/cad-deploy
+echo "SERVER_HOST_KEY (verify from this trusted server terminal):"
+cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub

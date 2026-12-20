@@ -45,3 +45,42 @@ jobs:
             docker tag "cad-platform-$service:latest" "$image"
             docker push "$image"
           done
+
+  deploy:
+    needs: publish
+    if: github.ref == 'refs/heads/main' && vars.CAD_AUTO_DEPLOY == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    concurrency:
+      group: cad-production
+      cancel-in-progress: false
+    steps:
+      - name: Deploy the published main revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SERVER_HOST: ${{ secrets.SERVER_HOST }}
+          SERVER_PORT: ${{ secrets.SERVER_PORT }}
+          SERVER_KEY: ${{ secrets.SERVER_SSH_KEY }}
+          HOST_KEY: ${{ secrets.SERVER_HOST_KEY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" != "$GITHUB_SHA" ]]; then
+            echo "Skipping superseded commit $GITHUB_SHA"
+            exit 0
+          fi
+          [[ "$SERVER_HOST" =~ ^[A-Za-z0-9][A-Za-z0-9.-]*$ ]]
+          port=${SERVER_PORT:-22}
+          [[ "$port" =~ ^[0-9]{1,5}$ ]]
+          [[ "$HOST_KEY" == 'ssh-ed25519 '* ]]
+          umask 077
+          dir=$(mktemp -d)
+          trap 'rm -f "$dir/key" "$dir/hosts"; rmdir "$dir"' EXIT
+          printf '%s\n' "$SERVER_KEY" | tr -d '\r' > "$dir/key"
+          printf 'cad-production %s\n' "$HOST_KEY" > "$dir/hosts"
+          printf '%s\n' "$GITHUB_SHA" | ssh -T -p "$port" -i "$dir/key" \
+            -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+            -o HostKeyAlias=cad-production -o UserKnownHostsFile="$dir/hosts" \
+            -o ConnectTimeout=15 -o ServerAliveInterval=20 "cad-deploy@$SERVER_HOST" deploy

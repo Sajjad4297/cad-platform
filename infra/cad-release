@@ -1,0 +1,32 @@
+#!/bin/bash
+# Installed as a root-owned, fixed-command SSH entry point. Accept only an image tag.
+set -euo pipefail
+cd /var/www/cad-platform
+read -r -t 15 CAD_RELEASE
+[[ "$CAD_RELEASE" =~ ^[0-9a-f]{64}$ ]] || { echo "Invalid commit ID" >&2; exit 2; }
+export CAD_RELEASE CAD_REGISTRY=ghcr.io/sajjad4297/cad-platform
+exec 9>/run/lock/cad-release.lock
+flock -n 9 || { echo "Deployment already running" >&2; exit 1; }
+compose=(docker compose -f compose.yaml -f compose.ghcr.yaml)
+services=(frontend api recognition geometry parser)
+up=(up -d --no-build --pull never --no-deps --wait --wait-timeout 240)
+echo "Pulling application images for $CAD_RELEASE"
+"${compose[@]}" pull "${services[@]}" </dev/null
+# Tag each actual running image, including installations previously built locally.
+for service in "${services[@]}"; do
+  container=$("${compose[@]}" ps -q "$service")
+  [[ -n "$container" ]] || { echo "$service must already be running" >&2; exit 1; }
+  image=$(docker inspect -f '{{.Image}}' "$container")
+  docker image tag "$image" "cad-rollback-$service:previous"
+done
+if ! "${compose[@]}" "${up[@]}" "${services[@]}" </dev/null; then
+  echo "Rollout failed. Restoring previous application images." >&2
+  export CAD_REGISTRY=cad-rollback CAD_RELEASE=previous
+  "${compose[@]}" "${up[@]}" "${services[@]}" </dev/null || {
+    echo "Rollback failed. Check docker compose ps and logs." >&2
+    exit 2
+  }
+  echo "Previous application images restored." >&2
+  exit 1
+fi
+"${compose[@]}" ps
