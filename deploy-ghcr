@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Update an existing deployment. Postgres and MinIO must already be running.
+set -euo pipefail
+cd "$(dirname "$0")"
+export CAD_REGISTRY="${CAD_REGISTRY:-ghcr.io/sajjad4297/cad-platform}"
+CAD_RELEASE=$(git rev-parse HEAD)
+export CAD_RELEASE
+compose=(docker compose -f compose.yaml -f compose.ghcr.yaml)
+services=(frontend api recognition geometry parser)
+if [[ ${1:-} == --check ]]; then
+  "${compose[@]}" config --images
+  exit 0
+fi
+echo "Pulling application images for $CAD_RELEASE"
+"${compose[@]}" pull "${services[@]}"
+"${compose[@]}" up -d --no-build --pull never --no-deps --wait "${services[@]}"
+"${compose[@]}" ps

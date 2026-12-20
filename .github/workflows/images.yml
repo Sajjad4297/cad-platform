@@ -1,0 +1,39 @@
+name: Publish CAD images
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build React and the five application images
+        run: ./prepare
+      - name: Smoke test the candidate images
+        run: |
+          docker run --rm --entrypoint python cad-platform-recognition -c 'from upgrade import rebuild'
+          docker run --rm --network none -e S3_USER=test -e S3_PASSWORD=testonly -e CAD_PASSWORD=testonly --entrypoint python cad-platform-api -c 'from regions import review'
+          docker run --rm --entrypoint sh cad-platform-frontend -ec 'test -s /site/app.js && test -s /site/app.css'
+      - name: Publish a matching set tagged by commit
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          for service in frontend api recognition geometry parser; do
+            image="ghcr.io/${GITHUB_REPOSITORY,,}-$service:$GITHUB_SHA"
+            docker tag "cad-platform-$service:latest" "$image"
+            docker push "$image"
+          done

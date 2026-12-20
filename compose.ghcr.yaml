@@ -1,0 +1,11 @@
+services:
+  frontend:
+    image: ${CAD_REGISTRY:?}-frontend:${CAD_RELEASE:?}
+  api:
+    image: ${CAD_REGISTRY:?}-api:${CAD_RELEASE:?}
+  recognition:
+    image: ${CAD_REGISTRY:?}-recognition:${CAD_RELEASE:?}
+  geometry:
+    image: ${CAD_REGISTRY:?}-geometry:${CAD_RELEASE:?}
+  parser:
+    image: ${CAD_REGISTRY:?}-parser:${CAD_RELEASE:?}
